@@ -46,6 +46,38 @@ const WORKLET = `class Tap extends AudioWorkletProcessor { process(inputs) { con
 // talking over the model rather than the model's own voice from the speaker.
 const BARGE_IN = 0.05;
 
+// Tells the technician's voice from the model's own voice coming back through the speaker.
+// While the model talks, the microphone hears it too: quietly on a phone held to the ear, loudly
+// on a speaker outdoors. A fixed loudness let that echo through, and the model heard a few of
+// its own words, stopped, and began its sentence again (the call of 30/11). So the bar follows
+// the echo: what the microphone hears while the model talks is learned as the floor, and a voice
+// counts only when it is clearly above that floor for three pieces in a row (~300 ms).
+export class BargeIn {
+  private floor = 0;
+  private run = 0;
+  // True when this piece completes a real interruption.
+  hear(rms: number): boolean {
+    // The first piece heard while the model talks sets the floor: nothing is judged before it.
+    if (!this.floor) {
+      this.floor = Math.max(rms, 0.001);
+      return false;
+    }
+    const bar = Math.max(BARGE_IN, this.floor * 2);
+    if (rms < bar) {
+      this.floor = this.floor * 0.85 + rms * 0.15;
+      this.run = 0;
+      return false;
+    }
+    // Above the bar: the floor follows only a little, so a voice does not raise its own bar.
+    this.floor = this.floor * 0.97 + rms * 0.03;
+    return ++this.run >= 3;
+  }
+  // The model stopped talking: the next time it talks, a voice has to prove itself again.
+  rest() {
+    this.run = 0;
+  }
+}
+
 // A tool of the video call other than the manual lookup: marking a part or looking at the
 // picture. The app answers it; `quiet` means the model need not say anything about the result.
 export type VideoTool = { name: string; args: Record<string, unknown> };
@@ -138,33 +170,36 @@ export class LiveCall {
   // would hear itself and stop. So while it talks (and a moment after), quiet pieces go out as
   // silence. A voice counts only when two pieces in a row (~200 ms) are loud: the technician
   // talking over it, close to the phone. Then everything goes through, the held piece first.
-  private held: number[] | null = null;
+  private held: number[][] = [];
+  private barge = new BargeIn();
   // The opening: from the moment the model is asked to say hello until it has said it (or
   // eight seconds). Nothing from the microphone goes out then. A "hello" from the technician,
   // or the room, arriving while the greeting was being made cut it, and the model greeted twice.
   private openingUntil = 0;
   private gate(piece: number[]): number[][] {
+    const silence = [new Array<number>(piece.length).fill(0)];
     if (Date.now() < this.openingUntil) {
-      this.held = null;
-      return [new Array<number>(piece.length).fill(0)];
+      this.held = [];
+      return silence;
     }
     const talking = this.sources.length > 0 || this.ctx!.currentTime < this.quietAt;
     if (!talking) {
-      this.held = null;
+      this.held = [];
+      this.barge.rest();
       return [piece];
     }
     const rms = Math.sqrt(piece.reduce((sum, v) => sum + v * v, 0) / piece.length);
-    if (rms < BARGE_IN) {
-      this.held = null;
-      return [new Array<number>(piece.length).fill(0)];
+    const over = this.barge.hear(rms);
+    if (over) {
+      // The technician is talking over the model: everything goes through, what was held first.
+      const out = [...this.held, piece];
+      this.held = [];
+      return out;
     }
-    if (!this.held) {
-      this.held = piece;
-      return [new Array<number>(piece.length).fill(0)];
-    }
-    const out = [this.held, piece];
-    this.held = null;
-    return out;
+    // Loud, but not for long enough yet: kept, in case it is the start of a sentence.
+    if (rms >= BARGE_IN) this.held = [...this.held, piece].slice(-2);
+    else this.held = [];
+    return silence;
   }
 
   private send(message: object) {

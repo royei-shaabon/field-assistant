@@ -1210,7 +1210,7 @@ test("call language: the setup names one language, tells the recogniser to expec
   assert.match(text(he), /This call is in Hebrew only/);
   assert.match(text(he), /do not guess and do not act on it/, "a sentence that was not caught is asked for again");
   assert.match(text(he), /never answer in another language/);
-  assert.deepEqual(he.inputAudioTranscription, { languageCodes: ["he"], customVocabulary: ["SAMPLE מכונה"] });
+  assert.deepEqual(he.inputAudioTranscription, { languageCodes: ["he"] }, "the machine's name is not a recognition hint: on noise it was heard as speech");
   const ru = liveSetup("SAMPLE", undefined, false, "ru");
   assert.match(text(ru), /This call is in Russian only/);
   assert.doesNotMatch(text(ru), /Hebrew/);
@@ -2359,4 +2359,26 @@ test("a WhatsApp export with pictures: the pictures the chat names go to the mod
   const route = fs.readFileSync(path.join(process.cwd(), "app", "api", "admin", "kbs", "[kbId]", "notes", "import", "route.ts"), "utf8");
   assert.match(route, /MAX_PICTURES/);
   assert.ok(route.indexOf("tooLarge(") < route.indexOf("request.json()") && !/driver\.write|addDoc|putPageImage/.test(route));
+});
+
+test("barge-in follows the echo: the model's own voice from the speaker does not interrupt it, a voice clearly above it does", async () => {
+  const { BargeIn } = await import("../lib/client/live");
+  // A quiet phone: the old bar still holds, and three loud pieces in a row are an interruption.
+  const quiet = new BargeIn();
+  for (let i = 0; i < 10; i++) assert.equal(quiet.hear(0.01), false);
+  assert.deepEqual([quiet.hear(0.2), quiet.hear(0.2), quiet.hear(0.2)], [false, false, true]);
+  // A loud speaker outdoors: the echo itself is louder than the old bar, and does not interrupt.
+  const loud = new BargeIn();
+  const heard = Array.from({ length: 40 }, (_, i) => loud.hear(0.08 + (i % 3) * 0.01));
+  assert.equal(heard.filter(Boolean).length, 0, "the echo never counts as the technician");
+  // The technician talks over it, clearly louder: that still gets through.
+  assert.deepEqual([loud.hear(0.3), loud.hear(0.3), loud.hear(0.3)], [false, false, true]);
+  // A single bang (a dropped tool) is not a sentence.
+  const bang = new BargeIn();
+  for (let i = 0; i < 5; i++) bang.hear(0.01);
+  assert.deepEqual([bang.hear(0.5), bang.hear(0.01), bang.hear(0.5)], [false, false, false]);
+  // The call's rules: cut off means stop, never the same sentence again; a fault starts the diagnosis at once.
+  const told = liveSetup("SAMPLE מכונה", undefined, true, "he").systemInstruction as { parts: { text: string }[] };
+  const text = told.parts.map((p) => p.text).join("\n");
+  for (const rule of ["Never start the sentence you were saying again", "the diagnosis starts in that same turn", "Do not argue about what the camera shows", "at a brisk, natural pace"]) assert.ok(text.includes(rule), rule);
 });

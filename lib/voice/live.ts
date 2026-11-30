@@ -120,7 +120,9 @@ export function liveSetup(machine: string, chosenVoice?: string, video = false, 
     },
     // What the technician says is recognised as this language, not guessed; the machine's name
     // is a word the recogniser should expect.
-    inputAudioTranscription: hints ? { languageCodes: [language], customVocabulary: [machine.slice(0, 60)] } : {},
+    // The language only. The machine's name used to go in as vocabulary too, and on noise the
+    // recognition "heard" the name itself ("Honda Rebel 500 (2024)") and the model answered it.
+    inputAudioTranscription: hints ? { languageCodes: [language] } : {},
     outputAudioTranscription: {},
   };
 }
