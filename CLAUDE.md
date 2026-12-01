@@ -35,7 +35,7 @@
   שזו השיחה הרגילה והאיטית. (ב-30/11 בקשה אחת אבדה בזמן שהשרת עלה, והשיחה עברה לקלאסית בלי שאיש ידע.)
 - **לוגים (`lib/server/log.ts`):** שורת JSON אחת לכל אירוע (`severity`, `event`, `env`, `ms`), ש-Cloud Logging יודע לסנן. האירועים:
   `ask.start`, `ask.timing` (כל שלב באלפיות שנייה), `ask.done`, `ask.slow` (מעל 15 שניות), `ask.failed`, `ask.rate_limited`, `live.token`,
-  `live.lookup`, `live.lookup_slow` (מעל 3 שניות), `live.hints_refused`, `live.look`, `live.look_slow` (מעל 6 שניות), `survey.done`, `upload.done`, `index.step`, `admin.try`, `admin.gaps`, `auth.ok`, `auth.failed`, `env.created`, `env.updated`.
+  `live.lookup`, `live.lookup_slow` (מעל 3 שניות), `live.hints_refused`, `live.look`, `live.look_slow` (מעל 6 שניות), `summary`, `machine.plate`, `survey.done`, `upload.done`, `index.step`, `admin.try`, `admin.gaps`, `auth.ok`, `auth.failed`, `env.created`, `env.updated`.
   לא כותבים ללוג סיסמאות, קודים, מפתחות, תוכן שאלות, תמונות או קול. קוד חדש כותב דרך `log`, לא `console.log`.
 - **מדידת שלבים (`span` ב-`lib/server/log.ts`, באישור המשתמש):** כל שלב עבודה כותב שורת `<event>.start` כשהוא מתחיל ושורת `<event>` כשהוא נגמר,
   עם `ms` ועם `parts`: הזמן של כל חלק בתוכו. השלבים: `upload` (read, extract, duplicate_check, store), `index.step` (load, embed, store,
@@ -165,6 +165,26 @@
   שאלות של סקריפט מדידה (`conversationId` שמתחיל ב-`eval-`) לא נספרות.
 - מדדי שימוש: `KbStore.recordUsage` סופר כל תשובה לפי סוג ב-`usage.json`. הטקסט של השאלות והתשובות נשמר ביומן השיחות של הסביבה (ראו "סביבות").
 
+## עבודות: סיכום עבודה, היסטוריה לכל מכונה ותוצאה עסקית (בקלוג 46, 47, 49; ליל 30/11 בהוראת המשתמש)
+- **סיכום עבודה (`lib/work.ts`, `lib/docs/work-summary.ts`, `jobs/summary/`, `POST /api/summary`, `WorkSummary` ב-`TechnicianApp.tsx`):** "סיכום עבודה" בתפריט
+  (רק כשיש שיחה). המודל הראשי מציע מהרשומה של השיחה (`recordOf`: טקסט בלבד, חסום) מה נבדק, מה הוחלף או תוקן, מה נשאר פתוח והאם נפתר.
+  ההצעה לא נשמרת: הטכנאי מתקן ושומר, ורק מה ששמר נשמר (`cleanWork`: צורה ידועה בלבד, גם מהמודל וגם מהטלפון; `Activity.saveWork`,
+  `work/<יום>/`). אחרי השמירה אפשר להעתיק את הסיכום כטקסט. המודל רק מנסח מהשיחה: צעד שהעוזר נתן נחשב "נעשה" רק אם הטכנאי אמר שעשה.
+- **היסטוריה לכל מכונה:** בסיכום יש שדה לא חובה, "מספר סידורי או מיקום". `unitKey` (אותיות וספרות בלבד) הוא המפתח, ולכן "SN 12-345" ו-"sn12345"
+  הן אותה מכונה. הסיכומים של מכונה נשמרים גם ב-`units/<kbId>/<unitKey>.json` (50 האחרונים). הטכנאי רואה את חמשת האחרונים דרך
+  `GET /api/summary?kbId&unit` ("מה נעשה במכונה הזאת בעבר"), בלי שמות טכנאים.
+- **תוצאה עסקית (`outcomes` ב-`lib/work.ts`, `/api/admin/work`, `Work` ב-`AdminDash.tsx`, העמוד "עבודות"):** נספר רק מהסיכומים שנשמרו: כמה דווחו
+  כנפתרו, תיקון בביקור ראשון (הסיכום הראשון של מכונה אומר "נפתר" ואין ביקור נוסף בתוך 30 יום), ביקורים חוזרים, וטבלה לפי טכנאי.
+  מכונה בלי שם לא נכנסת לספירת הביקורים. שינוי כאן מחייב בדיקה ב-`tests/docs.test.ts`.
+- **זיהוי מכונה מלוחית היצרן (בקלוג 45; `lib/docs/plate.ts`, `jobs/plate/`, `POST /api/machine`, `Machines` ב-`TechnicianApp.tsx`):** ברשימת המכונות
+  (כשיש יותר מאחת) הטכנאי מצלם את הלוחית. המודל הראשי קורא מה מודפס ובוחר מזהה מהרשימה; `checkedPlate` מקבל רק מזהה שברשימה של אותה
+  סביבה. בלי התאמה: "בתמונה כתוב X, ואין מכונה כזאת ברשימה". התמונה לא נשמרת.
+- **מספר שלא מודפס בעמוד (בקלוג 48 ובדיקת סבב 2; `unbackedNumbers`, `unbackedCodes`, `unbacked` ב-`lib/docs/ask.ts`, `NUMBER_CHECK`):** אימות הציטוט
+  לא תפס שלב שהמספר שבו שונה ממה שמודפס. עכשיו נספרים שלבים עם מספר (10 ומעלה או עשרוני) או מק"ט שאינם מופיעים בעמוד המצוטט
+  (`numbered`, `numbersOff` ב-`ask.timing` וב-`rag-eval --chat`). `NUMBER_CHECK=drop` במשתני הסביבה מוחק שלב כזה כמו שלב בלי ציטוט.
+  הפרש של פי אלף הוא אותו מספר (עמודה של "x1,000 km"). הסקיל `retrieval`: מספר ומק"ט מועתקים בדיוק כפי שהם מודפסים, היחידה המטרית קודם,
+  בלי המרות; עונים לדגם של השיחה כשהעמוד מכסה כמה דגמים; ושלב לא מדבר על החיפוש ("בדף שקיבלתי").
+
 ## גישת טכנאים (`lib/server/access.ts`)
 - קישור לסביבה שלא קיימת או שכובתה: `/api/kbs` מחזיר 404 (`no_environment`), והטכנאי רואה "הקישור הזה לא פעיל" במקום בקשה לקוד.
 - עם `ACCESS_CODE`, כל route של הטכנאי (`/api/kbs`, `/api/conversation`, `/api/feedback`, קובץ המקור) מתחיל ב-`technicianAllowed()`.
@@ -246,7 +266,7 @@
   תיקון של אותו באג שלא הצליח אחרי שני סבבים: עוצרים ומדווחים.
 - `npm run dev` / `npm run build` / `npm run lint`.
 - משתני סביבה: `ANTHROPIC_API_KEY`, `ADMIN_PASSWORD`, `ACCESS_CODE`, `SESSION_SECRET`, `DAILY_QUESTION_LIMIT`, `DATA_DIR`, `HIDE_SAMPLE_KB`,
-  `MODEL_HEDGE`, `EMBEDDINGS` (`vertex` מפעיל חיפוש לפי משמעות), `EMBED_MODEL`, `EMBED_LOCATION` (בשירות: `me-west1`, קרוב לשרת), `EMBED_BATCH`, `EMBED_PARALLEL` (בקשות embedding במקביל, ברירת מחדל 4), `FIRST_SEARCH`,
+  `MODEL_HEDGE`, `NUMBER_CHECK` (`drop` מוחק שלב עם מספר שלא מודפס בעמוד), `EMBEDDINGS` (`vertex` מפעיל חיפוש לפי משמעות), `EMBED_MODEL`, `EMBED_LOCATION` (בשירות: `me-west1`, קרוב לשרת), `EMBED_BATCH`, `EMBED_PARALLEL` (בקשות embedding במקביל, ברירת מחדל 4), `FIRST_SEARCH`,
   `VOICE` (`google` מפעיל קול טבעי בשיחה), `TTS_VOICE`,
   `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `AZURE_VOICE`, `ELEVENLABS_API_KEY`, `ELEVENLABS_MODEL`, `ELEVENLABS_VOICE`,
   `GEMINI_API_KEY` (שיחה חיה), `GEMINI_LIVE_MODEL`, `GEMINI_LIVE_VOICE` (ברירת מחדל `Orus`). פריסה: ראו `README.md`.
@@ -328,7 +348,7 @@
   800 לכותרת הראשית ולשם שבלוגו. הגופנים מוגשים מהשרת (`@fontsource`), בלי פנייה לשירות גופנים חיצוני.
 - אייקונים (`icons.tsx`): רשת 24, עובי קו 1.8, גודל ברירת מחדל 24. לא משנים עובי או גודל לאייקון בודד.
 - מסך המטמיע: סרגל צד (`side`) עם הלוגו ושם הסביבה, ועמודים: סקירה (דשבורד), סביבות (לאדמין הראשי בלבד), מאגרי ידע, שיחות,
-  איכות המענה, מצב המערכת (`PAGES` ב-`AdminApp.tsx`). בטלפון הסרגל הופך לשורת לשוניות.
+  איכות המענה, עבודות, ביצועים, מצב המערכת (`PAGES` ב-`AdminApp.tsx`). בטלפון הסרגל הופך לשורת לשוניות.
 - כל טקסט קבוע במסכים יושב ב-`lib/ui-text.ts`. טקסט הוראה מגיע רק מהמאגר. טקסט שהמודל כתב (`reason`, `note`) לא מוצג.
   `tests/render.test.tsx` אוכף את זה לעצי התקלות. במאגר מסמכים מוצג טקסט שהמודל ניסח, רק אחרי אימות המקור.
 - הפרסונה: מפעיל בשטח, לרוב טכנופוב. מילים של יומיום ("מכונה", "מדריכים", "שיחות"), בלי "מאגר", "מטמיע", "תיק" או "צ'אט" במסך הטכנאי.

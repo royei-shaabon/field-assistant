@@ -27,6 +27,7 @@ import {
 } from "@/lib/client/conversations";
 import { savedWho, saveWho } from "@/lib/client/who";
 import { SURVEY, type SurveyAnswers } from "@/lib/survey";
+import { SOLVED, type Solved, type WorkDraft } from "@/lib/work";
 import { T } from "@/lib/ui-text";
 import { CallView, type Speech } from "./Call";
 import { Logo } from "./Logo";
@@ -206,6 +207,7 @@ function Menu({
   onNew,
   onDelete,
   onShare,
+  onWork,
   who,
   onWho,
   onClose,
@@ -215,6 +217,7 @@ function Menu({
   onWho?: () => void;
   // Opens "share what worked". Absent for the sample fault trees, which take tips another way.
   onShare?: () => void;
+  onWork?: () => void;
   kbs: KbSummary[];
   kbId: string;
   // Fault-tree cases have a status (checking, stopped, done); document chats do not.
@@ -251,6 +254,11 @@ function Menu({
                   <span className="text-graphite">{T.who.youAre}</span> <bdi className="font-medium">{who || T.who.nobody}</bdi>
                 </span>
                 <span className="text-primary">{T.who.change}</span>
+              </button>
+            )}
+            {onWork && (
+              <button onClick={onWork} className="mt-2 flex h-12 w-full items-center gap-3 rounded-[10px] border border-edge px-4 text-[16px] font-medium text-ink active:bg-mist">
+                <span>{T.work.open}</span>
               </button>
             )}
             {onShare && (
@@ -569,6 +577,17 @@ function Starters({ own, onPick }: { own?: string[]; onPick: (question: string) 
 
 function Machines({ kbs, kbId, onPick, onClose }: { kbs: KbSummary[]; kbId: string; onPick: (id: string) => void; onClose: () => void }) {
   const ref = useDialog(onClose);
+  // A photo of the maker plate picks the machine: the server reads it and names one from this list.
+  const [plate, setPlate] = useState<"idle" | "reading" | { failed: string }>("idle");
+  const readPlate = async (file: File | undefined) => {
+    if (!file) return;
+    setPlate("reading");
+    const image = await photoToDataUrl(file).catch(() => null);
+    const res = image ? await fetch("/api/machine", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) }).catch(() => null) : null;
+    const read = (await res?.json().catch(() => null)) as { kbId?: string | null; printed?: string } | null;
+    if (read?.kbId && kbs.some((k) => k.id === read.kbId)) return onPick(read.kbId);
+    setPlate({ failed: read?.printed ? T.plate.noMatch(read.printed) : T.plate.none });
+  };
   return (
     <>
       <div aria-hidden onClick={onClose} className="fixed inset-0 z-30" />
@@ -583,6 +602,18 @@ function Machines({ kbs, kbId, onPick, onClose }: { kbs: KbSummary[]; kbId: stri
             </li>
           ))}
         </ul>
+        <div className="border-t border-edge px-2 py-2">
+          <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] px-2 text-[15px] font-medium text-primary active:bg-mist ${plate === "reading" ? "pointer-events-none opacity-60" : ""}`}>
+            <CameraIcon className="h-5 w-5 shrink-0" />
+            <span>{plate === "reading" ? T.plate.reading : T.plate.open}</span>
+            <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={plate === "reading"} onChange={(e) => void readPlate(e.target.files?.[0])} />
+          </label>
+          {typeof plate === "object" && (
+            <p role="alert" className="px-2 pb-1 text-[15px] text-graphite">
+              {plate.failed}
+            </p>
+          )}
+        </div>
       </div>
     </>
   );
@@ -665,6 +696,160 @@ function ShareFix({ kbId, who, onClose }: { kbId: string; who?: string; onClose:
           )}
           <button onClick={onClose} className="h-12 flex-1 rounded-[10px] border border-edge px-4 text-[16px] font-medium text-ink active:bg-mist">
             {state === "sent" ? T.header.close : T.share.cancel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type PastWork = WorkDraft & { at: string };
+const workLines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+// The summary as plain text, for the technician to paste into their own work order.
+function workText(work: WorkDraft, unit: string): string {
+  const part = (label: string, lines: string[]) => (lines.length ? [`${label}: ${lines.join("; ")}`] : []);
+  return [`${T.work.open}${unit ? ` · ${unit}` : ""}`, ...part(T.work.lineChecked, work.checked), ...part(T.work.lineReplaced, work.replaced), ...part(T.work.lineLeft, work.open), `${T.work.solvedAsk} ${T.work.solved[work.solved]}`].join("\n");
+}
+
+// The job summary of this conversation: the server drafts it from what was written and said, the
+// technician corrects it and saves it. Naming the machine keeps the summary in that machine's history.
+function WorkSummary({ kbId, events, conversationId, who, onClose }: { kbId: string; events: SavedConversation["events"]; conversationId: string; who?: string; onClose: () => void }) {
+  const ref = useDialog(onClose);
+  const [state, setState] = useState<"drafting" | "ready" | "saving" | "saved" | "failed">("drafting");
+  const [checked, setChecked] = useState("");
+  const [replaced, setReplaced] = useState("");
+  const [left, setLeft] = useState("");
+  const [solved, setSolved] = useState<Solved>("unknown");
+  const [unit, setUnit] = useState("");
+  const [past, setPast] = useState<PastWork[] | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let here = true;
+    fetch("/api/summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "draft", kbId, events, conversationId }) })
+      .then((r) => r.json())
+      .then((d: { draft?: WorkDraft }) => {
+        if (!here) return;
+        setChecked((d.draft?.checked ?? []).join("\n"));
+        setReplaced((d.draft?.replaced ?? []).join("\n"));
+        setLeft((d.draft?.open ?? []).join("\n"));
+        setSolved(d.draft?.solved ?? "unknown");
+        setState("ready");
+      })
+      .catch(() => here && setState("ready"));
+    return () => {
+      here = false;
+    };
+  }, [kbId, events, conversationId]);
+  const work: WorkDraft = { checked: workLines(checked), replaced: workLines(replaced), open: workLines(left), solved };
+  const empty = !work.checked.length && !work.replaced.length && !work.open.length && solved === "unknown";
+  const save = async () => {
+    setState("saving");
+    const res = await fetch("/api/summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save", kbId, conversationId, work, unit, ...(who ? { who } : {}) }) }).catch(() => null);
+    setState(res?.ok ? "saved" : "failed");
+  };
+  const showPast = async () => {
+    const res = await fetch(`/api/summary?kbId=${encodeURIComponent(kbId)}&unit=${encodeURIComponent(unit)}`).catch(() => null);
+    const data = (await res?.json().catch(() => null)) as { history?: PastWork[] } | null;
+    setPast(data?.history ?? []);
+  };
+  const copy = async () => {
+    await navigator.clipboard?.writeText(workText(work, unit.trim())).catch(() => {});
+    setCopied(true);
+  };
+  const field = (label: string, value: string, set: (v: string) => void) => (
+    <label className="flex flex-col gap-1.5 text-[15px] font-medium">
+      <span>
+        {label} <span className="text-[13px] font-normal text-stone">({T.work.perLine})</span>
+      </span>
+      <textarea value={value} rows={3} maxLength={1600} onChange={(e) => set(e.target.value)} className="rounded-[12px] border border-edge bg-white px-3 py-2.5 text-[16px] font-normal leading-[24px] text-night focus:border-primary" />
+    </label>
+  );
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end">
+      <div aria-hidden onClick={onClose} className="absolute inset-0 bg-night/50" />
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={T.work.title} className="anim-rise relative flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-[18px] bg-paper px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-5">
+        <div>
+          <h2 className="text-[20px] font-bold tracking-[-0.02em]">{T.work.title}</h2>
+          <p className="pt-1 text-[15px] text-graphite">{T.work.lead}</p>
+        </div>
+        {state === "drafting" ? (
+          <p role="status" className="py-6 text-[16px] text-graphite">
+            {T.work.drafting}
+          </p>
+        ) : state === "saved" ? (
+          <>
+            <p role="status" className="text-[16px] font-medium">
+              {T.work.saved}
+            </p>
+            <p className="whitespace-pre-line rounded-[12px] border border-edge bg-white px-3 py-2.5 text-[15px] leading-[24px] text-night">{workText(work, unit.trim())}</p>
+          </>
+        ) : (
+          <>
+            {field(T.work.checked, checked, setChecked)}
+            {field(T.work.replaced, replaced, setReplaced)}
+            {field(T.work.left, left, setLeft)}
+            <fieldset className="flex flex-col gap-2">
+              <legend className="pb-2 text-[15px] font-medium">{T.work.solvedAsk}</legend>
+              <div className="flex flex-wrap gap-2">
+                {SOLVED.map((option) => (
+                  <button key={option} type="button" aria-pressed={solved === option} onClick={() => setSolved(option)} className={`min-h-12 rounded-[10px] border px-4 text-[15px] ${solved === option ? "border-primary bg-primary-soft font-medium text-ink" : "border-edge bg-paper text-ink active:bg-mist"}`}>
+                    {T.work.solved[option]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <label className="flex flex-col gap-1.5 text-[15px] font-medium">
+              <span>{T.work.unit}</span>
+              <input
+                value={unit}
+                maxLength={60}
+                onChange={(e) => {
+                  setUnit(e.target.value);
+                  setPast(null);
+                }}
+                className="h-12 rounded-[12px] border border-edge bg-white px-3 text-[16px] font-normal text-night focus:border-primary"
+              />
+              <span className="text-[13px] font-normal text-stone">{T.work.unitHint}</span>
+            </label>
+            {unit.trim().length >= 2 && past === null && (
+              <button type="button" onClick={showPast} className="min-h-12 self-start text-[15px] font-medium text-primary underline underline-offset-4">
+                {T.work.history}
+              </button>
+            )}
+            {past !== null && (
+              <div className="flex flex-col gap-2 rounded-[12px] border border-edge px-3 py-2.5 text-[15px]">
+                <p className="font-medium">{T.work.history}</p>
+                {past.length === 0 && <p className="text-graphite">{T.work.noHistory}</p>}
+                {past.map((p) => (
+                  <p key={p.at} className="whitespace-pre-line border-t border-edge pt-2 text-graphite">
+                    <bdi className="font-mono text-[13px]">{new Date(p.at).toLocaleDateString("he-IL")}</bdi>
+                    {"\n"}
+                    {workText(p, "").split("\n").slice(1).join("\n")}
+                  </p>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {state === "failed" && (
+          <p role="alert" className="text-[15px] text-danger-ink">
+            {T.work.failed}
+          </p>
+        )}
+        <div className="flex gap-2">
+          {state === "saved" ? (
+            <button onClick={copy} className="h-12 flex-1 rounded-[10px] bg-action px-4 text-[16px] font-medium text-white">
+              {copied ? T.work.copied : T.work.copy}
+            </button>
+          ) : (
+            state !== "drafting" && (
+              <button onClick={save} disabled={empty || state === "saving"} className="h-12 flex-1 rounded-[10px] bg-action px-4 text-[16px] font-medium text-white disabled:opacity-40">
+                {T.work.save}
+              </button>
+            )
+          )}
+          <button onClick={onClose} className="h-12 flex-1 rounded-[10px] border border-edge px-4 text-[16px] font-medium text-ink active:bg-mist">
+            {state === "saved" ? T.header.close : T.work.cancel}
           </button>
         </div>
       </div>
@@ -827,6 +1012,7 @@ export function TechnicianApp() {
   const [call, setCall] = useState<"voice" | "video" | null>(null);
   const [survey, setSurvey] = useState<SurveyAbout | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [summing, setSumming] = useState(false);
   const [picking, setPicking] = useState(false);
   const chooseWho = (name: string) => {
     saveWho(name);
@@ -1218,6 +1404,7 @@ export function TechnicianApp() {
           onOpen={openSaved}
           onNew={() => open(fresh())}
           onShare={isDocs ? () => (setMenu(false), setSharing(true)) : undefined}
+          onWork={isDocs && conversation.events.length > 0 ? () => (setMenu(false), setSumming(true)) : undefined}
           who={who}
           onWho={people.length ? () => (setMenu(false), setPicking(true)) : undefined}
           onDelete={(c) => {
@@ -1233,6 +1420,7 @@ export function TechnicianApp() {
 
       {survey && <Survey about={survey} onClose={() => setSurvey(null)} />}
       {sharing && <ShareFix kbId={kbId} who={who} onClose={() => setSharing(false)} />}
+      {summing && <WorkSummary kbId={kbId} events={conversation.events} conversationId={conversation.id} who={who} onClose={() => setSumming(false)} />}
       {people.length > 0 && (!who || picking) && <WhoAmI people={people} current={who} onPick={chooseWho} onClose={who ? () => setPicking(false) : undefined} />}
 
       {call && (

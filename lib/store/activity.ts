@@ -4,8 +4,11 @@
 //   log/<yyyy-mm-dd>/<time>-<id>.json   one question and its answer
 //   log/removed/<conversationId>.json   the technician removed that conversation from their list
 //   metrics/<yyyy-mm-dd>.json           the day's counters and timings
+//   work/<yyyy-mm-dd>/<time>-<id>.json  a job summary the technician saved (lib/work.ts)
+//   units/<kbId>/<unitKey>.json         the summaries of one machine at the customer, newest first
 import { randomBytes } from "node:crypto";
 import type { BlobDriver } from "./types";
+import { cleanUnit, cleanWork, unitKey, type WorkRecord } from "../work";
 
 export type Channel = "chat" | "voice" | "video";
 
@@ -72,6 +75,8 @@ export const SLOW_MS = 15_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const CONVERSATION = /^[a-z0-9-]{4,40}$/;
 const CALL = /^[a-z0-9-]{6,40}$/;
+const KB = /^[a-z0-9-]{1,60}$/;
+const UNIT_KEPT = 50;
 const clip = (text: unknown, max: number) => (typeof text === "string" ? text.slice(0, max) : "");
 
 // A question asked by a measuring script (npm run rag-eval), not by a technician: it is answered
@@ -207,6 +212,60 @@ export class Activity {
 
   days(dates: string[]): Promise<DayMetrics[]> {
     return Promise.all(dates.map((d) => this.day(d)));
+  }
+
+  // A job summary the technician read and saved. Null when it says nothing.
+  async saveWork(entry: { kbId: string; kbName?: string; conversationId?: string; who?: string; unit?: unknown; work: unknown }, now = new Date()): Promise<WorkRecord | null> {
+    const work = cleanWork(entry.work);
+    if (!work || !KB.test(entry.kbId)) return null;
+    const unit = cleanUnit(entry.unit);
+    const key = unitKey(unit);
+    const record: WorkRecord = {
+      ...work,
+      id: `${now.getTime().toString(36)}-${randomBytes(4).toString("hex")}`,
+      at: now.toISOString(),
+      kbId: entry.kbId,
+      ...(entry.kbName ? { kbName: clip(entry.kbName, 120) } : {}),
+      ...(entry.conversationId && CONVERSATION.test(entry.conversationId) ? { conversationId: entry.conversationId } : {}),
+      ...(entry.who ? { who: clip(entry.who, 60) } : {}),
+      ...(key ? { unit, unitKey: key } : {}),
+    };
+    await this.driver.write(`work/${dayOf(now)}/${String(now.getTime()).padStart(14, "0")}-${record.id}.json`, Buffer.from(JSON.stringify(record)));
+    if (key) {
+      await inTurn(`${this.scope}/units/${entry.kbId}/${key}`, async () => {
+        const before = await this.unitWork(entry.kbId, key, UNIT_KEPT);
+        await this.driver.write(`units/${entry.kbId}/${key}.json`, Buffer.from(JSON.stringify([record, ...before].slice(0, UNIT_KEPT))));
+      });
+    }
+    return record;
+  }
+
+  // The history of one machine at the customer, newest first.
+  async unitWork(kbId: string, key: string, limit = 5): Promise<WorkRecord[]> {
+    if (!KB.test(kbId) || !key || key !== unitKey(key)) return [];
+    try {
+      const raw = await this.driver.read(`units/${kbId}/${key}.json`);
+      return raw ? (JSON.parse(raw.toString("utf8")) as WorkRecord[]).slice(0, limit) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // Saved summaries of the given days, newest first.
+  async work(days: string[], limit = 500): Promise<WorkRecord[]> {
+    const out: WorkRecord[] = [];
+    for (const day of days.filter((d) => DAY.test(d)).sort().reverse()) {
+      const keys = (await this.driver.list(`work/${day}`)).sort().reverse();
+      for (const key of keys) {
+        if (out.length >= limit) return out;
+        try {
+          out.push(JSON.parse((await this.driver.read(key))!.toString("utf8")) as WorkRecord);
+        } catch {
+          // A record that cannot be read is skipped.
+        }
+      }
+    }
+    return out;
   }
 
   // The performance book of one day (lib/server/perf.ts): how long each stage of work took.

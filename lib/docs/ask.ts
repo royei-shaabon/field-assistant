@@ -298,6 +298,17 @@ export function unbackedNumbers(text: string, page: string): number[] {
   return numbersIn(text).filter((n) => (n >= 10 || !Number.isInteger(n)) && !printed.has(n.toFixed(4)));
 }
 
+// A part number or a code a step states ("15410-MFJ-D02") that the page does not print, compared
+// without spaces and hyphens: one wrong character orders the wrong part.
+const CODE = /[A-Z0-9]+(?:-[A-Z0-9]+)+/g;
+const bare = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, "");
+export function unbackedCodes(text: string, page: string): string[] {
+  const printed = bare(page);
+  return (text.match(CODE) ?? []).filter((code) => /\d/.test(code) && /[A-Z]/.test(code) && bare(code).length >= 7 && !printed.includes(bare(code)));
+}
+// Everything a step states as a value of the machine that its page does not carry.
+export const unbacked = (text: string, page: string): string[] => [...unbackedNumbers(text, page).map(String), ...unbackedCodes(text, page)];
+
 // A step is kept only when it cites a passage that was retrieved in this turn and quotes text
 // that is really in it. With NUMBER_CHECK=drop, also only when every number it states is on that page.
 function keepSteps(steps: Draft["steps"], seen: Map<string, Hit>): KeptStep[] {
@@ -305,7 +316,7 @@ function keepSteps(steps: Draft["steps"], seen: Map<string, Hit>): KeptStep[] {
   steps.slice(0, MAX_STEPS).forEach((s, from) => {
     const hit = seen.get(String(s.ref ?? "").trim());
     if (hit && typeof s.text === "string" && s.text.trim() && typeof s.quote === "string" && quoteInPassage(s.quote, hit.text)) {
-      if (process.env.NUMBER_CHECK === "drop" && unbackedNumbers(s.text, hit.text).length) return;
+      if (process.env.NUMBER_CHECK === "drop" && unbacked(s.text, hit.text).length) return;
       // A quote that the file's own text does not carry was read from the page's picture by a model.
       const read = hit.own !== undefined && !quoteInPassage(s.quote, hit.text.slice(0, hit.own));
       kept.push({ text: s.text.trim().slice(0, 600), quote: s.quote.trim().slice(0, 400), source: { ...sourceOf(hit), ...(read ? { read: true as const } : {}) }, from, notice: hasMakerNotice(hit.text) });
@@ -721,7 +732,7 @@ export async function askDocuments(
       timing.written = draft.steps.length;
       const stated = draft.steps.flatMap((s) => {
         const hit = seen.get(String(s.ref ?? "").trim());
-        return hit && typeof s.text === "string" && numbersIn(s.text).some((n) => n >= 10 || !Number.isInteger(n)) ? [unbackedNumbers(s.text, hit.text).length] : [];
+        return hit && typeof s.text === "string" && numbersIn(s.text).some((n) => n >= 10 || !Number.isInteger(n)) ? [unbacked(s.text, hit.text).length] : [];
       });
       timing.numbered = stated.length;
       timing.numbersOff = stated.filter(Boolean).length;

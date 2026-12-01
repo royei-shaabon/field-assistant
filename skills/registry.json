@@ -89,6 +89,18 @@
       "does": "Picks out of a technicians' group chat the faults that the chat itself shows as solved, for the implementer to approve.",
       "model": "main",
       "where": "jobs/extract"
+    },
+    {
+      "name": "summary",
+      "does": "Drafts a job summary (checked, replaced, left open, solved) from a conversation's record, for the technician to correct and save.",
+      "model": "main",
+      "where": "jobs/summary"
+    },
+    {
+      "name": "plate",
+      "does": "Reads a photo of a machine's maker plate and names the machine from the technician's list; code accepts only a listed id.",
+      "model": "main",
+      "where": "jobs/plate"
     }
   ]
 }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CallTrace, DayMetrics, QaRecord } from "@/lib/store/activity";
 import type { EnvView } from "@/lib/store/envs";
 import { T } from "@/lib/ui-text";
+import type { Outcomes, WorkRecord } from "@/lib/work";
 import { CheckIcon, PlusIcon, WarningIcon } from "./icons";
 
 const A = T.admin;
@@ -632,6 +633,130 @@ function within(stage: StagePerf, edges: number[], share: number): number {
 
 // Every stage of work the system timed: how often, how long, which part inside it is the slow
 // one, and the longest single runs. It is how a delay is found without reading server logs.
+// The job summaries technicians saved, each machine's history (filter by its name), and what the
+// visits came to: counted from the summaries, nothing else.
+export function Work() {
+  const W = T.admin.work;
+  const [days, setDays] = useState(30);
+  const [filter, setFilter] = useState("");
+  const [data, setData] = useState<{ outcomes: Outcomes; work: WorkRecord[] } | null>(null);
+  useEffect(() => {
+    let stop = false;
+    void fetch(`/api/admin/work?days=${days}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => !stop && setData(d))
+      .catch(() => {});
+    return () => {
+      stop = true;
+    };
+  }, [days]);
+  const o = data?.outcomes;
+  const share = (part: number, of: number) => (of ? `${Math.round((part / of) * 100)}%` : "—");
+  const wanted = filter.trim().toLowerCase();
+  const rows = (data?.work ?? []).filter((r) => !wanted || (r.unit ?? "").toLowerCase().includes(wanted));
+  const lines = (label: string, list: string[]) =>
+    list.length > 0 && (
+      <p>
+        <span className="text-graphite">{label}:</span> {list.join("; ")}
+      </p>
+    );
+  return (
+    <section className="flex flex-col gap-5">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={T.admin.nav.work}>
+        {[7, 30, 90].map((n) => (
+          <button key={n} onClick={() => setDays(n)} aria-pressed={days === n} className={`h-11 rounded-[9px] border px-3.5 text-[15px] ${days === n ? "border-primary bg-primary-soft font-medium" : "border-edge bg-paper"}`}>
+            {W.days(n)}
+          </button>
+        ))}
+      </div>
+      {o && o.jobs === 0 && <p className="text-[15px] text-stone">{W.none}</p>}
+      {o && o.jobs > 0 && (
+        <>
+          <dl className="grid gap-3 sm:grid-cols-4">
+            {[
+              { label: W.jobs, value: String(o.jobs), hint: "" },
+              { label: W.solved, value: share(o.solved.yes, o.jobs), hint: `${o.solved.yes} / ${o.jobs}` },
+              { label: W.firstVisit, value: share(o.firstVisitFixed, o.units), hint: W.firstVisitHint(o.units) },
+              { label: W.repeat, value: String(o.repeatVisits), hint: W.repeatHint },
+            ].map((tile) => (
+              <div key={tile.label} className="rounded-[12px] border border-rule bg-paper px-4 py-3">
+                <dt className="text-[14px] text-graphite">{tile.label}</dt>
+                <dd className="font-mono text-[26px] font-medium leading-8">{tile.value}</dd>
+                {tile.hint && <dd className="text-[13px] text-stone">{tile.hint}</dd>}
+              </div>
+            ))}
+          </dl>
+          {o.byTechnician.length > 0 && (
+            <div className="overflow-x-auto rounded-[12px] border border-rule bg-paper">
+              <table className="w-full text-start text-[14px]">
+                <caption className="px-4 pt-3 text-start text-[15px] font-medium">{W.people}</caption>
+                <thead className="text-[13px] text-graphite">
+                  <tr>
+                    {[W.who, W.count, W.solvedShare].map((h) => (
+                      <th key={h} scope="col" className="px-4 py-2 text-start font-normal">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {o.byTechnician.map((p) => (
+                    <tr key={p.who} className="border-t border-rule">
+                      <td className="px-4 py-2">
+                        <bdi>{p.who}</bdi>
+                      </td>
+                      <td className="px-4 py-2 font-mono">{p.jobs}</td>
+                      <td className="px-4 py-2 font-mono">{share(p.solved, p.jobs)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <label className="flex max-w-sm flex-col gap-1.5 text-[15px] font-medium">
+            <span>{W.filter}</span>
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} className="h-11 rounded-[9px] border border-edge bg-white px-3 text-[15px] font-normal" />
+          </label>
+          <div className="overflow-x-auto rounded-[12px] border border-rule bg-paper">
+            <table className="w-full min-w-[720px] text-start text-[14px]">
+              <caption className="px-4 pt-3 text-start text-[15px] font-medium">{W.list}</caption>
+              <thead className="text-[13px] text-graphite">
+                <tr>
+                  {[W.when, W.machine, W.unit, W.who, W.what, W.outcome].map((h) => (
+                    <th key={h} scope="col" className="px-4 py-2 text-start font-normal">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-t border-rule align-top">
+                    <td className="whitespace-nowrap px-4 py-2 font-mono text-[13px]">{new Date(r.at).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" })}</td>
+                    <td className="px-4 py-2">
+                      <bdi>{r.kbName ?? r.kbId}</bdi>
+                    </td>
+                    <td className="px-4 py-2">{r.unit ? <bdi>{r.unit}</bdi> : <span className="text-stone">{W.noUnit}</span>}</td>
+                    <td className="px-4 py-2">{r.who ? <bdi>{r.who}</bdi> : "—"}</td>
+                    <td className="px-4 py-2">
+                      <div className="flex flex-col gap-1">
+                        {lines(T.work.lineChecked, r.checked)}
+                        {lines(T.work.lineReplaced, r.replaced)}
+                        {lines(T.work.lineLeft, r.open)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2">{T.work.solved[r.solved]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Performance() {
   const P = T.admin.perf;
   const [days, setDays] = useState(2);

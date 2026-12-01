@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checked", "replaced", "open", "solved"],
+  "properties": {
+    "checked": { "type": "array", "items": { "type": "string" } },
+    "replaced": { "type": "array", "items": { "type": "string" } },
+    "open": { "type": "array", "items": { "type": "string" } },
+    "solved": { "type": "string", "enum": ["yes", "no", "unknown"] }
+  }
+}

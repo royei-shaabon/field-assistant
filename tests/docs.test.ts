@@ -25,7 +25,7 @@ import { liveLookup, LOOKUP_PASSAGES } from "../lib/voice/lookup";
 import { sectionKey, sections, vectorModel } from "../lib/docs/chunk";
 import { checkedOrder } from "../lib/docs/rerank";
 import { AzureVoice, ElevenVoice, GeminiVoice, GoogleVoice, speak, VoiceProviders, type VoiceService } from "../lib/voice/tts";
-import { answerTitle, askDocuments, chatBrief, checkedParts, hazardTopic, partialAnswer, quoteInPassage, rankIdeas, toThousandths, unbackedNumbers, type DocResult, type PartialAnswer } from "../lib/docs/ask";
+import { answerTitle, askDocuments, chatBrief, checkedParts, hazardTopic, partialAnswer, quoteInPassage, rankIdeas, toThousandths, unbackedCodes, unbackedNumbers, type DocResult, type PartialAnswer } from "../lib/docs/ask";
 import { imageSize } from "../lib/docs/image-size";
 import { docScreen, handleDocConversation, type DocEvent } from "../lib/docs/conversation";
 import { ingest, splitIntoParts, UnsupportedFile } from "../lib/docs/ingest";
@@ -2439,4 +2439,55 @@ test("a number in a step has to be printed on the page the step cites", () => {
   // Counts and ordinals below ten are the model's wording, not a value of the machine.
   assert.deepEqual(unbackedNumbers("שחררו את 2 הברגים בשני הצדדים, ואז בדקו חלל של 25-35 מ\"מ", page), []);
   assert.deepEqual(unbackedNumbers("שמן SAE 10W-30", page), []);
+});
+
+test("a part number in a step has to be printed on the page, character for character", () => {
+  const page = "15 15410-MFJ-D02 FILTER COMP., OIL 1\n(15010-MKR-305) FILTER SET, OIL\n90131 - MKR - D10 BOLT, FLANGE 6X25";
+  assert.deepEqual(unbackedCodes("מק\"ט הפילטר: 15410-MFJ-D02", page), []);
+  assert.deepEqual(unbackedCodes("מק\"ט הפילטר: 15410-MFJ-D01", page), ["15410-MFJ-D01"]);
+  // Spaces around the hyphens in the catalogue's own print are the same number.
+  assert.deepEqual(unbackedCodes("הבורג: 90131-MKR-D10", page), []);
+  // A range of values and a grade are not part numbers.
+  assert.deepEqual(unbackedCodes("חלל של 25-35 מ\"מ, שמן 10W-30", page), []);
+});
+
+test("a job summary keeps only the known shape, and a machine is the same under any spelling of its name", async () => {
+  const { cleanWork, cleanUnit, unitKey, outcomes } = await import("../lib/work");
+  assert.equal(cleanWork({ checked: [], replaced: [], open: [], solved: "maybe" }), null);
+  const work = cleanWork({ checked: ["  מתח מצבר <b>12.4</b>  ", 7, ""], replaced: ["נתיך ראשי"], open: "x", solved: "yes", extra: "dropped" });
+  assert.deepEqual(work, { checked: ["מתח מצבר b12.4/b"], replaced: ["נתיך ראשי"], open: [], solved: "yes" });
+  assert.equal(unitKey(cleanUnit(" SN 12-345 ")), unitKey("sn12345"));
+  assert.equal(unitKey("מחסן צפון, קו 2"), "מחסןצפוןקו2");
+  const at = (day: number) => new Date(Date.UTC(2026, 10, day)).toISOString();
+  const job = (unit: string, day: number, solved: "yes" | "no" | "unknown", who?: string) => ({ id: `${unit}${day}`, at: at(day), kbId: "kb", unit, unitKey: unitKey(unit), solved, checked: [], replaced: [], open: [], ...(who ? { who } : {}) });
+  const o = outcomes([job("A", 1, "yes", "דנה"), job("B", 2, "no", "דנה"), job("B", 9, "yes", "יואב"), job("C", 3, "yes"), { ...job("", 4, "unknown"), unit: undefined, unitKey: undefined }]);
+  assert.equal(o.jobs, 5);
+  assert.deepEqual(o.solved, { yes: 3, no: 1, unknown: 1 });
+  // A and C were fixed on the first visit; B needed a second one a week later.
+  assert.deepEqual([o.units, o.firstVisitFixed, o.repeatVisits], [3, 2, 1]);
+  assert.deepEqual(o.byTechnician, [{ who: "דנה", jobs: 2, solved: 1 }, { who: "יואב", jobs: 1, solved: 1 }]);
+});
+
+test("saved job summaries are kept by day and by machine, newest first", async () => {
+  const { Activity } = await import("../lib/store/activity");
+  const files = new Map<string, Buffer>();
+  const driver = { read: async (k: string) => files.get(k) ?? null, write: async (k: string, d: Buffer) => void files.set(k, d), remove: async () => {}, list: async (p: string) => [...files.keys()].filter((k) => k.startsWith(p)) };
+  const book = new Activity(driver as never, "t");
+  assert.equal(await book.saveWork({ kbId: "kb", work: { checked: [], replaced: [], open: [], solved: "unknown" } }), null);
+  assert.equal(await book.saveWork({ kbId: "../x", work: { solved: "yes" } }), null);
+  await book.saveWork({ kbId: "kb", unit: "SN-77", who: "דנה", work: { checked: ["מצבר"], solved: "no" } }, new Date("2026-11-30T08:00:00Z"));
+  await book.saveWork({ kbId: "kb", unit: "sn 77", work: { replaced: ["נתיך"], solved: "yes" } }, new Date("2026-12-01T08:00:00Z"));
+  const history = await book.unitWork("kb", "sn77");
+  assert.deepEqual(history.map((h) => h.solved), ["yes", "no"]);
+  assert.deepEqual(await book.unitWork("kb", "../../envs"), []);
+  assert.equal((await book.work(["2026-11-30", "2026-12-01"])).length, 2);
+});
+
+test("the maker plate picks only a machine that is on the technician's list", async () => {
+  const { checkedPlate, readPlate } = await import("../lib/docs/plate");
+  const machines = [{ id: "rebel", name: "Honda Rebel 500 (2024)", documents: [] }, { id: "grill", name: "Ninja Grill", documents: [] }];
+  assert.deepEqual(checkedPlate({ printed: "HONDA  CMX500A <2024>", machine: "rebel" }, machines), { kbId: "rebel", printed: "HONDA CMX500A 2024" });
+  assert.deepEqual(checkedPlate({ printed: "Yamaha", machine: "another-env-kb" }, machines), { kbId: null, printed: "Yamaha" });
+  const failing = { complete: async () => { throw new Error("down"); } };
+  assert.deepEqual(await readPlate(failing as never, { mediaType: "image/jpeg", data: "AA==" }, machines), { kbId: null, printed: "" });
 });

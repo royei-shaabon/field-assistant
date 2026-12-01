@@ -159,6 +159,21 @@ export const cleanLines = (lines: CallLine[]): CallLine[] =>
 // assistant answered. This is what a call is told about the chat before it, and what a written
 // question is told about a call before it, so the three ways of talking are one conversation.
 // Bounded: the newest part is kept.
+// The same record from what a phone sent. The log comes from the phone: a shape that is not a
+// conversation gives no record, and what is read is only text for a model, bounded.
+export function recordOf(events: unknown, max = 2500): string {
+  if (!Array.isArray(events) || events.length > 80) return "";
+  try {
+    const known = events.filter((e): e is DocEvent => {
+      const event = e as { type?: unknown; result?: { kind?: unknown }; lines?: unknown };
+      return (event?.type === "DOC_TURN" && typeof event.result?.kind === "string") || (event?.type === "CALL_LOG" && Array.isArray(event.lines));
+    });
+    return conversationSoFar(known, max);
+  } catch {
+    return "";
+  }
+}
+
 export function conversationSoFar(events: DocEvent[], max = 2500): string {
   const lines: string[] = [];
   for (const e of events) {

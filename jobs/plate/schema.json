@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["printed", "machine"],
+  "properties": {
+    "printed": { "type": "string" },
+    "machine": { "type": "string" }
+  }
+}

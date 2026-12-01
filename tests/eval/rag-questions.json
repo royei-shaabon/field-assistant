@@ -33,8 +33,12 @@
      "he": "כמה אוויר בצמיגים?",
      "en": "tire pressure",
      "pages": [
-      132,
-      71
+      69,
+      71,
+      132
+     ],
+     "service": [
+      15
      ]
     },
     {
@@ -415,6 +419,30 @@
      "service": [
       210
      ]
+    },
+    {
+     "he": "מה המק\"ט של פילטר השמן?",
+     "en": "oil filter part number",
+     "pages": [],
+     "parts": [
+      55
+     ]
+    },
+    {
+     "he": "מה המק\"ט של רפידות הבלם הקדמי?",
+     "en": "front brake pad set part number",
+     "pages": [],
+     "parts": [
+      81
+     ]
+    },
+    {
+     "he": "מה המק\"ט של פילטר האוויר?",
+     "en": "air cleaner element part number",
+     "pages": [],
+     "parts": [
+      91
+     ]
     }
    ],
    "outside": [
@@ -479,7 +507,8 @@
    ],
    "docs": {
     "owner": "remawmom|Owner|בעלים",
-    "service": "Service Manual|שירות"
+    "service": "Service Manual|שירות",
+    "parts": "REBEL-PC|קטלוג"
    }
   },
   {

@@ -5,23 +5,10 @@ import { createLiveToken, liveLanguage, liveSetup, liveSocketUrl, LIVE_MODEL } f
 import { needsCode, technicianAllowed } from "@/lib/server/access";
 import { isAdmin } from "@/lib/server/admin-auth";
 import { loadDocKb } from "@/lib/server/kbs";
-import { conversationSoFar, type DocEvent } from "@/lib/docs/conversation";
+import { recordOf } from "@/lib/docs/conversation";
 import { allow, clientKey, LIMITS, tooLarge, tooMany } from "@/lib/server/rate-limit";
 
-// The conversation so far as bounded text. The log comes from the phone: a shape that is not a
-// conversation gives no context, and the call starts as a new one.
-function earlierOf(events: unknown): string {
-  if (!Array.isArray(events) || events.length > 80) return "";
-  try {
-    const known = events.filter((e): e is DocEvent => {
-      const event = e as { type?: unknown; result?: { kind?: unknown }; lines?: unknown };
-      return (event?.type === "DOC_TURN" && typeof event.result?.kind === "string") || (event?.type === "CALL_LOG" && Array.isArray(event.lines));
-    });
-    return conversationSoFar(known, 2500);
-  } catch {
-    return "";
-  }
-}
+const earlierOf = (events: unknown) => recordOf(events, 2500);
 
 // Starts a live call: a one-use token for the phone to talk to the live model directly.
 export async function POST(request: Request) {

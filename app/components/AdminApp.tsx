@@ -8,7 +8,7 @@ import { T } from "@/lib/ui-text";
 import { BRAND } from "@/lib/brand";
 import { CheckIcon, CloseIcon, DocIcon, LockIcon, PlusIcon, WarningIcon } from "./icons";
 import { Logo } from "./Logo";
-import { CallTraces, Conversations, Dashboard, Environments, Gaps, Performance, TryQuestion } from "./AdminDash";
+import { CallTraces, Conversations, Dashboard, Environments, Gaps, Performance, TryQuestion, Work } from "./AdminDash";
 import { envBase } from "@/lib/client/env";
 import type { EnvView } from "@/lib/store/envs";
 import { SILENCE } from "@/lib/client/voice";
@@ -46,7 +46,7 @@ async function uploadInParts(kbId: string, file: File, name: string, origin: str
 
 const A = T.admin;
 // "envs" is the main administrator's only.
-const PAGES = ["overview", "envs", "kbs", "conversations", "quality", "performance", "system"] as const;
+const PAGES = ["overview", "envs", "kbs", "conversations", "quality", "work", "performance", "system"] as const;
 type Page = (typeof PAGES)[number];
 const ACCEPT = ".pdf,.docx,.txt,.md,.csv,.json,.html,.htm";
 
@@ -1385,6 +1385,7 @@ export function AdminApp() {
           </>
         )}
 
+        {page === "work" && <Work />}
         {page === "performance" && <Performance />}
 
         {page === "system" && (
