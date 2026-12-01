@@ -36,7 +36,7 @@ const source = obj(["docId", "docName", "origin", "unit", "n"], {
   docId: text(80),
   docName: text(200),
   origin: { enum: ["manufacturer", "customer", "team", "field"] },
-  unit: { enum: ["page", "part"] },
+  unit: { enum: ["page", "part", "slide"] },
   n: { type: "integer", minimum: 1 },
   years: text(40),
   read: { const: true },

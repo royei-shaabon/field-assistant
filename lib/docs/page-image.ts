@@ -1,8 +1,12 @@
 // A picture of one page of an uploaded PDF, so an answer can show the manual's own drawing.
-// Rendered on first use and then kept in the store next to the document.
+// Rendered on first use and then kept in the store next to the document. A document that is a
+// picture itself (a photographed page, a wiring diagram, a nameplate) is its own single page.
 import { kbStore, type KbStore } from "../store";
+import { isPicture } from "./ingest";
 
 const WIDTH = 1000;
+// A photographed page keeps more detail than a rendered one needs: small print has to stay readable.
+const PICTURE_WIDTH = 1600;
 
 export type PageImage = { png: Buffer; width: number; height: number };
 
@@ -22,6 +26,23 @@ export async function pageImage(kbId: string, docId: string, n: number, store: K
   const key = `${scope}/${kbId}/${docId}`;
   if (open?.key !== key) {
     const file = await store.getDocFile(kbId, docId);
+    if (file && isPicture(file.meta.ext)) {
+      if (n !== 1) return null;
+      try {
+        // Drawn again as a PNG no wider than a page: what the model reads and what an answer shows.
+        const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+        const image = await loadImage(file.data);
+        const scale = Math.min(1, PICTURE_WIDTH / image.width);
+        const canvas = createCanvas(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        const png = canvas.toBuffer("image/png");
+        await store.putPageImage(kbId, docId, 1, png).catch(() => {});
+        return { png, ...pngSize(png) };
+      } catch (e) {
+        console.error("[page image]", (e as Error).message);
+        return null;
+      }
+    }
     if (!file || file.meta.ext !== ".pdf" || n > file.meta.passages) return null;
     open = { key, data: new Uint8Array(file.data) };
   }

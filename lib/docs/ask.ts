@@ -488,6 +488,8 @@ export async function placedMarks(result: DocResult, draft: Draft, look: MarkLoo
 
 const PLAN_SYSTEM = `A field technician asks a question in Hebrew about a machine. Their knowledge base holds the documents listed in the input.
 Each document in the input states its language. Write 2 to 4 short keyword search queries in that language (for an English manual, English queries, whatever language the question is in) that would find the passages answering the question: the direct term, a synonym, and where a manual would put it (for example "tire pressure", "specifications tires").
+The list says what each document covers. When the technician's word could mean parts that different documents describe (the same everyday word for two components of the machine), write a query in the terms of each of those documents.
+When the question asks when or how often something is done, one of the queries names the maintenance or service schedule (the interval table), because intervals are printed there and not in the procedure itself.
 If photos are attached, use what they show (an indicator, a part) to choose the terms.
 If the question only makes sense with the conversation history, use the history to complete it.
 Return an empty list when the message is not a question about the machine or its documents.`;

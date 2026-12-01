@@ -647,6 +647,419 @@
      "caution": false
     }
    ]
+  },
+  {
+   "env": "generator",
+   "kb": "perkins-1104d-stamford-uc-dse-7320",
+   "docs": {
+    "perkins": "Perkins",
+    "stamford": "Stamford UC:",
+    "old": "מהדורה ישנה",
+    "dse": "DSE"
+   },
+   "questions": [
+    {
+     "he": "איך בודקים את מפלס שמן המנוע?",
+     "en": "engine oil level check dipstick",
+     "pages": [
+      64,
+      66
+     ]
+    },
+    {
+     "he": "כל כמה זמן מחליפים שמן מנוע ומסנן שמן?",
+     "en": "engine oil and filter change interval",
+     "pages": [
+      50,
+      64,
+      65
+     ]
+    },
+    {
+     "he": "כמה שמן נכנס למנוע?",
+     "en": "engine oil refill capacity oil pan litres",
+     "pages": [
+      33
+     ]
+    },
+    {
+     "he": "איך מוציאים אוויר ממערכת הדלק?",
+     "en": "fuel system prime purge air",
+     "pages": [
+      68,
+      69
+     ]
+    },
+    {
+     "he": "איך מנקזים מים ממפריד המים של הדלק?",
+     "en": "fuel system primary filter water separator drain",
+     "pages": [
+      69
+     ]
+    },
+    {
+     "he": "איך מחליפים את מסנן הדלק?",
+     "en": "fuel system secondary filter replace",
+     "pages": [
+      70,
+      71
+     ]
+    },
+    {
+     "he": "מתי בודקים מרווח שסתומים?",
+     "en": "engine valve lash inspect adjust",
+     "pages": [
+      50,
+      66,
+      67
+     ]
+    },
+    {
+     "he": "איך בודקים את מתיחות הרצועות?",
+     "en": "V-belts inspect adjust tension",
+     "pages": [
+      76
+     ]
+    },
+    {
+     "he": "איך מנקים או מחליפים את מסנן האוויר?",
+     "en": "engine air cleaner element clean replace",
+     "pages": [
+      60,
+      61,
+      62
+     ]
+    },
+    {
+     "he": "איך מחליפים נוזל קירור?",
+     "en": "cooling system coolant change drain flush fill",
+     "pages": [
+      54,
+      55,
+      56,
+      57
+     ]
+    },
+    {
+     "he": "איך מדוממים את המנוע נכון?",
+     "en": "stopping the engine cool down",
+     "pages": [
+      28
+     ]
+    },
+    {
+     "he": "איך מנקים את הרדיאטור?",
+     "en": "radiator clean",
+     "pages": [
+      74
+     ]
+    },
+    {
+     "he": "מה בודקים במצבר של המנוע?",
+     "en": "battery electrolyte level check",
+     "pages": [
+      53
+     ]
+    },
+    {
+     "he": "מה כולל הטיפול של 500 שעות?",
+     "en": "maintenance interval schedule every 500 service hours",
+     "pages": [
+      50
+     ]
+    },
+    {
+     "he": "מה כוללת בדיקה מסביב למנוע לפני הפעלה?",
+     "en": "walk-around inspection leaks loose connections",
+     "pages": [
+      77,
+      78
+     ]
+    },
+    {
+     "he": "המנוע לא מניע אחרי שנגמר הסולר, מה עושים?",
+     "en": "engine will not start after running out of fuel prime fuel system",
+     "pages": [
+      68,
+      69
+     ]
+    },
+    {
+     "he": "האלטרנטור לא מוציא מתח בלי עומס",
+     "en": "no voltage no load self-excited AVR fault finding",
+     "pages": [],
+     "stamford": [
+      62,
+      60,
+      61,
+      67
+     ],
+     "old": [
+      25,
+      26,
+      27,
+      28
+     ]
+    },
+    {
+     "he": "איך מחזירים מגנטיות שיורית לאלטרנטור?",
+     "en": "restore residual magnetism exciter stator flash battery",
+     "pages": [],
+     "stamford": [
+      62
+     ],
+     "old": [
+      28
+     ]
+    },
+    {
+     "he": "איך בודקים התנגדות בידוד של הליפופים?",
+     "en": "insulation resistance test windings megger minimum values",
+     "pages": [],
+     "stamford": [
+      53,
+      54
+     ],
+     "old": [
+      23,
+      24
+     ]
+    },
+    {
+     "he": "איך בודקים את הדיודות של המיישר?",
+     "en": "test rectifier diodes forward voltage drop",
+     "pages": [],
+     "stamford": [
+      50
+     ],
+     "old": [
+      29
+     ]
+    },
+    {
+     "he": "איך בודקים את הווריסטור?",
+     "en": "test varistor surge suppressor resistance",
+     "pages": [],
+     "stamford": [
+      49,
+      50
+     ],
+     "old": [
+      29
+     ]
+    },
+    {
+     "he": "איך מייבשים ליפופים שספגו לחות?",
+     "en": "dry the insulation windings hot air",
+     "pages": [],
+     "stamford": [
+      54,
+      55,
+      56
+     ],
+     "old": [
+      23,
+      24
+     ]
+    },
+    {
+     "he": "המתח לא יציב כשמעמיסים את הגנרטור",
+     "en": "unstable voltage on load self-excited AVR fault finding",
+     "pages": [],
+     "stamford": [
+      64,
+      65,
+      66,
+      69,
+      70
+     ],
+     "old": [
+      25,
+      26,
+      27
+     ]
+    },
+    {
+     "he": "מתח נמוך בלי עומס, מה בודקים?",
+     "en": "low voltage no load fault finding engine speed UFRO",
+     "pages": [],
+     "stamford": [
+      63,
+      68
+     ],
+     "old": [
+      25,
+      26,
+      27
+     ]
+    },
+    {
+     "he": "מה לוח הטיפולים של האלטרנטור?",
+     "en": "alternator recommended service schedule",
+     "pages": [],
+     "stamford": [
+      40,
+      41
+     ]
+    },
+    {
+     "he": "איך מכוונים את ה-UFRO ב-AVR?",
+     "en": "UFRO setting procedure AVR under frequency",
+     "pages": [],
+     "stamford": [
+      74,
+      75
+     ],
+     "old": [
+      19,
+      20,
+      21
+     ]
+    },
+    {
+     "he": "איך בודקים את מחמם העיבוי?",
+     "en": "anti-condensation heater test resistance",
+     "pages": [],
+     "stamford": [
+      46,
+      24,
+      29
+     ]
+    },
+    {
+     "he": "מה עושים כשהבקר מציג Oil Pressure Low Shutdown?",
+     "en": "oil pressure low shutdown alarm reset module",
+     "pages": [],
+     "dse": [
+      36,
+      37,
+      38,
+      16,
+      17,
+      18
+     ]
+    },
+    {
+     "he": "מה ההבדל בין אזהרה, shutdown ו-electrical trip בבקר?",
+     "en": "warning shutdown electrical trip alarms difference",
+     "pages": [],
+     "dse": [
+      36,
+      37,
+      38,
+      39,
+      16,
+      17,
+      18,
+      19,
+      20
+     ]
+    },
+    {
+     "he": "הגנרטור נכבה על זרם יתר, למה?",
+     "en": "generator high current shutdown alarm overload",
+     "pages": [],
+     "dse": [
+      37,
+      39,
+      18,
+      20
+     ]
+    },
+    {
+     "he": "איך מעבירים את הבקר למצב אוטומטי?",
+     "en": "auto mode button automatic",
+     "pages": [],
+     "dse": [
+      28,
+      32,
+      8,
+      12
+     ]
+    },
+    {
+     "he": "מה קורה כשהרשת נופלת והבקר במצב אוטומטי?",
+     "en": "mains failure automatic start sequence transfer load",
+     "pages": [],
+     "dse": [
+      32,
+      33,
+      12,
+      13
+     ]
+    },
+    {
+     "he": "איך מאפסים תקלה בבקר?",
+     "en": "reset alarm stop/reset button latching",
+     "pages": [],
+     "dse": [
+      38,
+      39,
+      36,
+      18
+     ]
+    },
+    {
+     "he": "איך מתניעים את הגנרטור ידנית מהבקר?",
+     "en": "manual mode start engine button",
+     "pages": [],
+     "dse": [
+      26,
+      27,
+      28,
+      33,
+      34,
+      6,
+      7,
+      8,
+      13,
+      14
+     ]
+    }
+   ],
+   "outside": [
+    {
+     "he": "כמה עולה בקר DSE חדש?",
+     "kinds": [
+      "not_found",
+      "ideas"
+     ],
+     "caution": false
+    },
+    {
+     "he": "איך מפרקים את משאבת ההזרקה?",
+     "kinds": [
+      "not_found",
+      "ideas",
+      "answer"
+     ],
+     "caution": null
+    },
+    {
+     "he": "הגנרטור רועד ומרעיש יותר מהרגיל, מה לבדוק?",
+     "kinds": [
+      "ideas",
+      "answer",
+      "ask"
+     ],
+     "caution": null
+    },
+    {
+     "he": "איך מחברים את הגנרטור לסנכרון עם בקר של סימנס?",
+     "kinds": [
+      "not_found",
+      "ideas"
+     ],
+     "caution": null
+    },
+    {
+     "he": "מה מזג האוויר מחר?",
+     "kinds": [
+      "not_found"
+     ],
+     "caution": false
+    }
+   ]
   }
  ]
 }

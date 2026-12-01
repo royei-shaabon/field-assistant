@@ -128,7 +128,9 @@ async function chat(cookie: string): Promise<number> {
   }
   return bad;
 }
-const { sets } = JSON.parse(fs.readFileSync(path.resolve("tests", "eval", "rag-questions.json"), "utf8")) as { sets: QuestionSet[] };
+// --env=<id> measures one environment's set only.
+const onlyEnv = process.argv.find((a) => a.startsWith("--env="))?.split("=")[1];
+const sets = (JSON.parse(fs.readFileSync(path.resolve("tests", "eval", "rag-questions.json"), "utf8")) as { sets: QuestionSet[] }).sets.filter((set) => !onlyEnv || set.env === onlyEnv);
 
 async function main() {
   // The main environment's implementer may enter every environment.

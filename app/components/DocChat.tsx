@@ -32,7 +32,7 @@ export function SourceLink({ kbId, source, pages, dark = false }: { kbId: string
           <span>·</span>{" "}
         </>
       )}
-      <span>{source.unit === "page" ? T.doc.page : T.doc.part}</span>{" "}
+      <span>{T.doc.unit(source.unit)}</span>{" "}
       {/* Left to right, so "74, 75" is not turned round inside a Hebrew line. */}
       <bdi dir="ltr" className="font-mono">
         {list.join(", ")}
@@ -406,7 +406,7 @@ export function DocAnswer({
                         {/* Which page this line is from, when the answer leans on more than one. */}
                         {(sources.length > 1 || sources[0].pages.length > 1) && (
                           <span dir="rtl" lang="he" className="block pt-1 text-[13px] text-stone">
-                            {step.source.unit === "page" ? T.doc.page : T.doc.part} <span className="font-mono">{step.source.n}</span>
+                            {T.doc.unit(step.source.unit)} <span className="font-mono">{step.source.n}</span>
                           </span>
                         )}
                       </blockquote>

@@ -2491,3 +2491,39 @@ test("the maker plate picks only a machine that is on the technician's list", as
   const failing = { complete: async () => { throw new Error("down"); } };
   assert.deepEqual(await readPlate(failing as never, { mediaType: "image/jpeg", data: "AA==" }, machines), { kbId: null, printed: "" });
 });
+
+test("a presentation is read slide by slide, in the order shown, with tables and speaker notes", async () => {
+  const { ingest: read } = await import("../lib/docs/ingest");
+  const JSZip = (await import("jszip")).default;
+  const zip = new JSZip();
+  const slide = (body: string) => `<p:sld xmlns:a="a" xmlns:p="p"><p:cSld><p:spTree>${body}</p:spTree></p:cSld></p:sld>`;
+  const para = (text: string) => `<a:p><a:r><a:rPr lang="en"/><a:t>${text}</a:t></a:r></a:p>`;
+  // The file numbers are not the order on screen: the presentation lists slide2 first.
+  zip.file("ppt/presentation.xml", `<p:presentation><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId1"/><p:sldId id="258" r:id="rId3"/></p:sldIdLst></p:presentation>`);
+  zip.file("ppt/_rels/presentation.xml.rels", `<Relationships><Relationship Id="rId1" Type="t" Target="slides/slide1.xml"/><Relationship Id="rId2" Type="t" Target="slides/slide2.xml"/><Relationship Id="rId3" Type="t" Target="slides/slide3.xml"/></Relationships>`);
+  zip.file("ppt/slides/slide1.xml", slide(`${para("Low oil pressure")}<a:tbl><a:tr><a:tc><a:txBody>${para("Cause")}</a:txBody></a:tc><a:tc><a:txBody>${para("Action")}</a:txBody></a:tc></a:tr><a:tr><a:tc><a:txBody>${para("Oil level low")}</a:txBody></a:tc><a:tc><a:txBody>${para("Top up &amp; check for leaks")}</a:txBody></a:tc></a:tr></a:tbl>`));
+  zip.file("ppt/slides/_rels/slide1.xml.rels", `<Relationships><Relationship Id="rId1" Type="n" Target="../notesSlides/notesSlide7.xml"/></Relationships>`);
+  zip.file("ppt/notesSlides/notesSlide7.xml", slide(`${para("Remind them to stop the engine first.")}${para("2")}`));
+  zip.file("ppt/slides/slide2.xml", slide(para("Daily checks")));
+  zip.file("ppt/slides/slide3.xml", slide(`<p:pic/>`));
+  const { doc, passages } = await read("training deck.pptx", await zip.generateAsync({ type: "nodebuffer" }));
+  assert.equal(doc.unit, "slide");
+  assert.deepEqual([doc.passages, doc.empty], [3, 1]);
+  assert.deepEqual(passages.map((p) => p.n), [1, 2]);
+  assert.equal(passages[0].text, "Daily checks");
+  assert.equal(passages[1].text, "Low oil pressure\nCause | Action\nOil level low | Top up & check for leaks\n\nRemind them to stop the engine first.");
+  await assert.rejects(read("empty.pptx", await new JSZip().file("x.txt", "x").generateAsync({ type: "nodebuffer" })));
+});
+
+test("a picture is one page waiting to be read, and captions say which minutes they cover", async () => {
+  const { ingest: read, captionParts, isPicture } = await import("../lib/docs/ingest");
+  const picture = await read("nameplate.JPG", Buffer.from([0xff, 0xd8, 0xff]));
+  assert.deepEqual([picture.doc.unit, picture.doc.passages, picture.doc.empty, picture.passages.length], ["page", 1, 1, 0]);
+  assert.equal(isPicture(".png") && !isPicture(".pdf"), true);
+  const srt = "1\n00:00:01,000 --> 00:00:04,000\nFirst stop the engine.\n\n2\n00:00:04,000 --> 00:00:07,500\n<i>First stop the engine.</i>\n\n3\n00:02:10,000 --> 00:02:14,000\nNow open the drain valve.\n";
+  assert.deepEqual(captionParts(srt), ["[0:01-0:04]\nFirst stop the engine.", "[2:10-2:14]\nNow open the drain valve."]);
+  const vtt = "WEBVTT\n\n00:05.000 --> 00:09.000\nCheck the belt tension.\n\n00:09.000 --> 00:12.000\nIt should move about a thumb's width.\n";
+  assert.deepEqual(captionParts(vtt), ["[0:05-0:12]\nCheck the belt tension. It should move about a thumb's width."]);
+  const captions = await read("belt video.vtt", Buffer.from(vtt));
+  assert.deepEqual([captions.doc.unit, captions.passages.length], ["part", 1]);
+});

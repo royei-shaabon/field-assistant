@@ -48,7 +48,7 @@ const A = T.admin;
 // "envs" is the main administrator's only.
 const PAGES = ["overview", "envs", "kbs", "conversations", "quality", "work", "performance", "system"] as const;
 type Page = (typeof PAGES)[number];
-const ACCEPT = ".pdf,.docx,.txt,.md,.csv,.json,.html,.htm";
+const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp,.srt,.vtt,.txt,.md,.csv,.json,.html,.htm";
 
 function size(bytes: number): string {
   return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -1053,7 +1053,7 @@ function Documents({ kb, embeddings, onChanged }: { kb: Kb; embeddings: string |
                 <p className="flex flex-wrap gap-x-2 text-[13px] text-stone">
                   <span className="rounded bg-mist px-1.5 text-graphite">{d.origin === "customer" ? T.doc.customer : d.origin === "team" ? T.doc.team : d.origin === "field" ? T.doc.field : T.doc.manufacturer}</span>
                   <span>
-                    <span className="font-mono">{d.passages}</span> <span>{d.unit === "page" ? A.pages : A.parts}</span>
+                    <span className="font-mono">{d.passages}</span> <span>{d.unit === "page" ? A.pages : d.unit === "slide" ? A.slides : A.parts}</span>
                   </span>
                   <span className="font-mono">{size(d.bytes)}</span>
                   <span className="font-mono uppercase">{d.ext.slice(1)}</span>
