@@ -282,7 +282,9 @@ export const T = {
       errors: "שלבים שנכשלו",
       seconds: (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} שנ'` : `${ms} אלפיות`),
       stages: {
-        ask: "תשובה בצ'אט",
+        ask: "תשובה בצ'אט (כולה)",
+        "ask.first_title": "תשובה בצ'אט: עד שהכותרת מופיעה",
+        "ask.first_step": "תשובה בצ'אט: עד השלב הראשון",
         "live.lookup": "חיפוש בשיחה חיה",
         "live.look": "מבט על התמונה (סימון)",
         "live.token": "פתיחת שיחה חיה",

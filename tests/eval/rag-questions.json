@@ -11,6 +11,11 @@
      "pages": [
       94,
       44
+     ],
+     "service": [
+      141,
+      143,
+      241
      ]
     },
     {
@@ -204,6 +209,10 @@
      "en": "engine stops when shifting into gear with the side stand down",
      "pages": [
       86
+     ],
+     "service": [
+      91,
+      143
      ]
     },
     {
@@ -384,6 +393,8 @@
      "en": "rear axle nut torque",
      "pages": [],
      "service": [
+      17,
+      84,
       323,
       324
      ]
