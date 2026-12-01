@@ -34,6 +34,8 @@ export async function POST(request: Request) {
     return saved ? Response.json({ ok: true, unit: saved.unit ?? "" }) : Response.json({ error: "empty" }, { status: 400 });
   }
 
+  // The draft is a call to the main model: it counts toward the service's daily cap like a question.
+  if (!allow("ask:all", LIMITS.askDaily)) return tooMany();
   const stage = span("summary", { env: envId, kb: kb.meta.id });
   try {
     const settings = await (await envStore()).getSettings().catch(() => ({ language: undefined }));

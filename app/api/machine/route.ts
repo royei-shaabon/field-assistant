@@ -11,7 +11,8 @@ let client: AnthropicModelClient | undefined;
 // Picks the machine from a photo of its maker plate. The photo is read once and not kept.
 export async function POST(request: Request) {
   if (!(await technicianAllowed())) return needsCode();
-  if (!allow(`machine:${clientKey(request)}`, LIMITS.ask)) return tooMany();
+  // A call to the main model: bounded per phone, and by the service's daily cap like a question.
+  if (!allow(`machine:${clientKey(request)}`, LIMITS.ask) || !allow("ask:all", LIMITS.askDaily)) return tooMany();
   if (tooLarge(request, 3_000_000)) return Response.json({ error: "too large" }, { status: 413 });
   const body = (await request.json().catch(() => null)) as { image?: unknown } | null;
   const image = typeof body?.image === "string" ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.image) : null;
