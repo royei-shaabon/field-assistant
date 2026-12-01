@@ -46,7 +46,7 @@ type ChatStep = { source?: { n?: number; docName?: string } };
 type ChatResult = { kind?: string; steps?: ChatStep[]; ideas?: unknown[]; caution?: string };
 
 // One question through /api/conversation: the stream's lines as they come, for the time of the first step.
-async function askChat(cookie: string, set: QuestionSet, q: { he: string }): Promise<{ result: ChatResult | null; first: number | null; total: number }> {
+async function askChat(cookie: string, set: QuestionSet, q: { he: string }): Promise<{ result: ChatResult | null; first: number | null; total: number; counts: { numbered: number; off: number; turns: number } }> {
   // The service allows a bounded number of questions in five minutes: wait and ask again.
   let started = Date.now();
   let res: Response;
@@ -61,6 +61,7 @@ async function askChat(cookie: string, set: QuestionSet, q: { he: string }): Pro
     await new Promise((resolve) => setTimeout(resolve, 60_000));
   }
   let first: number | null = null;
+  let counts = { numbered: 0, off: 0, turns: 0 };
   let result: ChatResult | null = null;
   let buffer = "";
   const decoder = new TextDecoder();
@@ -71,24 +72,30 @@ async function askChat(cookie: string, set: QuestionSet, q: { he: string }): Pro
     for (const line of lines) {
       const row = (() => {
         try {
-          return JSON.parse(line) as { partial?: unknown; result?: { events?: { result?: ChatResult }[] } };
+          return JSON.parse(line) as { partial?: unknown; timing?: { numbered?: number; numbersOff?: number; turns?: unknown[] }; result?: { events?: { result?: ChatResult }[] } };
         } catch {
           return null;
         }
       })();
       if (row?.partial && first === null) first = Date.now() - started;
+      if (row?.timing) counts = { numbered: row.timing.numbered ?? 0, off: row.timing.numbersOff ?? 0, turns: row.timing.turns?.length ?? 0 };
       if (row?.result) result = row.result.events?.at(-1)?.result ?? null;
     }
   }
-  return { result, first, total: Date.now() - started };
+  return { result, first, total: Date.now() - started, counts };
 }
 
 async function chat(cookie: string): Promise<number> {
   let bad = 0;
   for (const set of sets) {
     const rows: { answered: boolean; cited: boolean; steps: number; first: number | null; total: number; caution: boolean }[] = [];
+    const numbers = { numbered: 0, off: 0, turns: 0 };
     for (const q of set.questions.filter((_, i) => i % chatEvery === 0)) {
-      const { result, first, total } = await askChat(cookie, set, q);
+      const { result, first, total, counts } = await askChat(cookie, set, q);
+      numbers.numbered += counts.numbered;
+      numbers.off += counts.off;
+      numbers.turns += counts.turns;
+      if (counts.off) console.log(`NUMBER not on the cited page (${counts.off} step${counts.off > 1 ? "s" : ""}): ${q.he}`);
       const sources = (result?.steps ?? []).flatMap((s) => (typeof s.source?.n === "number" ? [{ n: s.source.n, title: String(s.source.docName ?? "") }] : []));
       const pages = sources.map((s) => s.n);
       const row = { answered: result?.kind === "answer", cited: sources.some((s) => answers(set, q, s.title, s.n)), steps: result?.steps?.length ?? 0, first, total, caution: Boolean(result?.caution) };
@@ -99,7 +106,8 @@ async function chat(cookie: string): Promise<number> {
     const median = (values: number[]) => (values.length ? values.sort((a, b) => a - b)[Math.floor(values.length / 2)] : 0);
     console.log(
       `${set.kb} (${set.env}) answers: answered ${rows.filter((r) => r.answered).length}/${n}, cite a page that answers ${rows.filter((r) => r.cited).length}/${n}, ` +
-        `steps per answer ${(rows.reduce((sum, r) => sum + r.steps, 0) / Math.max(1, n)).toFixed(1)}, first step ${median(rows.flatMap((r) => (r.first === null ? [] : [r.first])))} ms, whole answer ${median(rows.map((r) => r.total))} ms, warnings ${rows.filter((r) => r.caution).length}/${n}`,
+        `steps per answer ${(rows.reduce((sum, r) => sum + r.steps, 0) / Math.max(1, n)).toFixed(1)}, first step ${median(rows.flatMap((r) => (r.first === null ? [] : [r.first])))} ms, whole answer ${median(rows.map((r) => r.total))} ms, warnings ${rows.filter((r) => r.caution).length}/${n}, ` +
+        `steps stating a number their page does not print ${numbers.off}/${numbers.numbered}, model turns per answer ${(numbers.turns / Math.max(1, n)).toFixed(1)}`,
     );
     bad += rows.filter((r) => !r.answered || !r.cited).length;
     // Outside the manual: the reply must be of an acceptable kind, never invented steps, and warn where it should.

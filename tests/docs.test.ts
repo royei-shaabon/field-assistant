@@ -25,7 +25,7 @@ import { liveLookup, LOOKUP_PASSAGES } from "../lib/voice/lookup";
 import { sectionKey, sections, vectorModel } from "../lib/docs/chunk";
 import { checkedOrder } from "../lib/docs/rerank";
 import { AzureVoice, ElevenVoice, GeminiVoice, GoogleVoice, speak, VoiceProviders, type VoiceService } from "../lib/voice/tts";
-import { answerTitle, askDocuments, chatBrief, checkedParts, hazardTopic, partialAnswer, quoteInPassage, rankIdeas, toThousandths, type DocResult, type PartialAnswer } from "../lib/docs/ask";
+import { answerTitle, askDocuments, chatBrief, checkedParts, hazardTopic, partialAnswer, quoteInPassage, rankIdeas, toThousandths, unbackedNumbers, type DocResult, type PartialAnswer } from "../lib/docs/ask";
 import { imageSize } from "../lib/docs/image-size";
 import { docScreen, handleDocConversation, type DocEvent } from "../lib/docs/conversation";
 import { ingest, splitIntoParts, UnsupportedFile } from "../lib/docs/ingest";
@@ -2426,4 +2426,17 @@ test("the performance book: every stage is counted with its parts, the slowest r
   assert.match(read("app", "api", "voice", "trace", "route.ts"), /notePerf\("call\.response"/);
   assert.match(read("app", "components", "Call.tsx"), /classic call: /, "a call that does not go live says why");
   assert.match(read("instrumentation.ts"), /setPerfSink\(notePerf\)/);
+});
+
+test("a number in a step has to be printed on the page the step cites", () => {
+  const page = "Engine oil capacity\nAfter draining 2.5 L (2.6 US qt)\nAfter draining & filter change 2.7 L\nx1,000 km 1.0 12.8 25.6\nDrive chain slack 25-35 mm (1.0-1.4 in). Axle nut 88 N·m. SAE 10W-30";
+  assert.deepEqual(unbackedNumbers("אחרי ריקון: 2.5 ליטר, ועם פילטר 2.7 ליטר", page), []);
+  // The value of another row, or one the model worked out, is not on the page.
+  assert.deepEqual(unbackedNumbers("אחרי ריקון: 2.8 ליטר", page), [2.8]);
+  assert.deepEqual(unbackedNumbers("הדקו את אום הציר ל-98 ניוטון-מטר", page), [98]);
+  // A column headed in thousands: 1,000 km and 12,800 km are the page's 1.0 and 12.8.
+  assert.deepEqual(unbackedNumbers("בטיפול הראשון, ב-1,000 ק\"מ, ואחר כך ב-12,800 ק\"מ", page), []);
+  // Counts and ordinals below ten are the model's wording, not a value of the machine.
+  assert.deepEqual(unbackedNumbers("שחררו את 2 הברגים בשני הצדדים, ואז בדקו חלל של 25-35 מ\"מ", page), []);
+  assert.deepEqual(unbackedNumbers("שמן SAE 10W-30", page), []);
 });

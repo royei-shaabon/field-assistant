@@ -285,13 +285,27 @@ export function rankIdeas(checks: unknown): DocIdea[] {
 
 type KeptStep = { text: string; quote: string; source: SourceView; from: number; notice: boolean };
 
+// The numbers a step states that the page it cites does not carry. A value of the machine (a
+// torque, a quantity, an interval) comes only from the documents, so a number the page does not
+// print is the model's own. Counts and ordinals below ten are left alone ("both sides", "step 2"),
+// and a thousand-fold difference is the same number in another unit of the same page ("1.0" in a
+// column headed x1,000 km).
+function numbersIn(text: string): number[] {
+  return (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((raw) => Number(/^\d{1,3}(,\d{3})+$/.test(raw) ? raw.replace(/,/g, "") : raw.replace(/,/g, "."))).filter((n) => Number.isFinite(n));
+}
+export function unbackedNumbers(text: string, page: string): number[] {
+  const printed = new Set(numbersIn(page).flatMap((n) => [n, n * 1000, n / 1000]).map((n) => n.toFixed(4)));
+  return numbersIn(text).filter((n) => (n >= 10 || !Number.isInteger(n)) && !printed.has(n.toFixed(4)));
+}
+
 // A step is kept only when it cites a passage that was retrieved in this turn and quotes text
-// that is really in it.
+// that is really in it. With NUMBER_CHECK=drop, also only when every number it states is on that page.
 function keepSteps(steps: Draft["steps"], seen: Map<string, Hit>): KeptStep[] {
   const kept: KeptStep[] = [];
   steps.slice(0, MAX_STEPS).forEach((s, from) => {
     const hit = seen.get(String(s.ref ?? "").trim());
     if (hit && typeof s.text === "string" && s.text.trim() && typeof s.quote === "string" && quoteInPassage(s.quote, hit.text)) {
+      if (process.env.NUMBER_CHECK === "drop" && unbackedNumbers(s.text, hit.text).length) return;
       // A quote that the file's own text does not carry was read from the page's picture by a model.
       const read = hit.own !== undefined && !quoteInPassage(s.quote, hit.text.slice(0, hit.own));
       kept.push({ text: s.text.trim().slice(0, 600), quote: s.quote.trim().slice(0, 400), source: { ...sourceOf(hit), ...(read ? { read: true as const } : {}) }, from, notice: hasMakerNotice(hit.text) });
@@ -561,6 +575,9 @@ export type AskTiming = {
   firstTitle?: number | null;
   // Steps the model wrote in its final draft. More than were shown means some failed the source check.
   written?: number;
+  // Of those, the steps that state a number, and the ones stating a number their page does not print.
+  numbered?: number;
+  numbersOff?: number;
   total: number;
 };
 
@@ -702,6 +719,12 @@ export async function askDocuments(
         break;
       }
       timing.written = draft.steps.length;
+      const stated = draft.steps.flatMap((s) => {
+        const hit = seen.get(String(s.ref ?? "").trim());
+        return hit && typeof s.text === "string" && numbersIn(s.text).some((n) => n >= 10 || !Number.isInteger(n)) ? [unbackedNumbers(s.text, hit.text).length] : [];
+      });
+      timing.numbered = stated.length;
+      timing.numbersOff = stated.filter(Boolean).length;
       const checked = await placedMarks(verifyDraft(draft, seen, input.question, frameSizes, shots, input.ideas !== false, audience), draft, input.look);
       return { ...done(checked), ...(draft.reports_fix === true && input.question ? { reported: true } : {}) };
     }

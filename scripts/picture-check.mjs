@@ -8,7 +8,7 @@ import fs from "node:fs";
 const [base, folder] = process.argv.slice(2);
 if (!base || !folder || !process.env.RAG_EVAL_PASSWORD) throw new Error("usage: RAG_EVAL_PASSWORD=... node scripts/picture-check.mjs <url> <photos folder>");
 
-const PHOTOS = [
+const DEFAULT_PHOTOS = [
   {
     file: "p2.jpg",
     what: "Rebel 500, front-left three-quarter view",
@@ -40,6 +40,9 @@ const PHOTOS = [
     ],
   },
 ];
+
+// A folder may bring its own set: photos.json, in the same shape.
+const PHOTOS = fs.existsSync(`${folder}/photos.json`) ? JSON.parse(fs.readFileSync(`${folder}/photos.json`, "utf8")) : DEFAULT_PHOTOS;
 
 const login = await fetch(`${base}/api/admin/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: process.env.RAG_EVAL_PASSWORD }) });
 const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
