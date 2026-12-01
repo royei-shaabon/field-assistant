@@ -8,11 +8,16 @@ import { AnthropicModelClient } from "@/lib/llm";
 import { envStore } from "@/lib/server/env";
 import { span } from "@/lib/server/log";
 import { docTitle, NotFound } from "@/lib/store";
+import { videoMime } from "@/lib/video/gemini";
+import { storeVideo } from "./store-video";
 
 let client: AnthropicModelClient | undefined;
 
 export async function storeUpload(input: { envId: string; kbId: string; fileName: string; data: Buffer; origin: "manufacturer" | "customer"; given?: string; parts?: number }): Promise<Response> {
   const { envId, kbId, fileName, data, origin } = input;
+  // A video has no text to extract: the provider's model watches it and writes it down.
+  const video = videoMime(fileName.slice(fileName.lastIndexOf(".")));
+  if (video) return storeVideo({ envId, kbId, origin, given: input.given, file: { name: fileName.slice(0, 200), data, mime: video } });
   const stage = span("upload", { env: envId, kb: kbId, bytes: data.length, chunks: input.parts ?? 1, ext: fileName.slice(fileName.lastIndexOf(".")).toLowerCase().slice(0, 8) });
   stage.part("read");
   try {

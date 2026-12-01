@@ -217,6 +217,7 @@ export async function ingest(fileName: string, data: Buffer): Promise<Ingested> 
     total = 1;
     passages = [];
   } else if (type.kind === "captions") {
+    unit = "clip";
     passages = captionParts(data.toString("utf8")).map((text, i) => ({ n: i + 1, text }));
     total = passages.length;
   } else {

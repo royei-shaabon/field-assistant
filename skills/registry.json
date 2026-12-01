@@ -101,6 +101,12 @@
       "does": "Reads a photo of a machine's maker plate and names the machine from the technician's list; code accepts only a listed id.",
       "model": "main",
       "where": "jobs/plate"
+    },
+    {
+      "name": "video",
+      "does": "Writes down what a training video says and shows, in timed segments, so it can be searched and quoted. Runs on the video provider's light model, not on the main model.",
+      "model": "video",
+      "where": "jobs/video"
     }
   ]
 }

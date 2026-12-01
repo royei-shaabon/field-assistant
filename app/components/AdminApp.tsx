@@ -48,7 +48,7 @@ const A = T.admin;
 // "envs" is the main administrator's only.
 const PAGES = ["overview", "envs", "kbs", "conversations", "quality", "work", "performance", "system"] as const;
 type Page = (typeof PAGES)[number];
-const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp,.srt,.vtt,.txt,.md,.csv,.json,.html,.htm";
+const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp,.srt,.vtt,.mp4,.m4v,.mov,.webm,.txt,.md,.csv,.json,.html,.htm";
 
 function size(bytes: number): string {
   return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -912,6 +912,21 @@ function Documents({ kb, embeddings, onChanged }: { kb: Kb; embeddings: string |
     }
   };
 
+  // A video by its YouTube link: the provider's model watches it there and writes it down as timed parts.
+  const [videoLink, setVideoLink] = useState("");
+  const addVideo = async () => {
+    const link = videoLink.trim();
+    if (!link) return;
+    setVideoLink("");
+    const id = ++counter.current;
+    setUploads((u) => [...u, { id, name: link, state: "working" }]);
+    const res = await fetch(`/api/admin/kbs/${kb.id}/docs/video`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link, origin }) }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { error?: keyof typeof A.errors; doc?: Doc } | null;
+    setUploads((u) => u.map((x) => (x.id === id ? { ...x, state: res?.ok ? "done" : "error", message: res?.ok ? undefined : (A.errors[body?.error ?? "generic"] ?? A.errors.generic) } : x)));
+    if (res?.ok) await onChanged();
+    if (res?.ok && embeddings && body?.doc) await buildIndex([body.doc]);
+  };
+
   const remove = async (doc: DocMeta) => {
     if (!window.confirm(A.confirmDeleteDoc)) return;
     await fetch(`/api/admin/kbs/${kb.id}/docs/${doc.id}`, { method: "DELETE" });
@@ -976,6 +991,23 @@ function Documents({ kb, embeddings, onChanged }: { kb: Kb; embeddings: string |
           }}
         />
       </label>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void addVideo();
+        }}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <label className="flex min-w-[240px] flex-1 flex-col gap-1.5 text-sm font-medium text-graphite">
+          <span>{A.videoLink}</span>
+          <input value={videoLink} onChange={(e) => setVideoLink(e.target.value)} dir="ltr" inputMode="url" placeholder="https://www.youtube.com/watch?v=" className="h-11 rounded-xl border border-edge bg-paper px-3 text-base font-normal text-ink focus:border-primary" />
+        </label>
+        <button type="submit" disabled={!videoLink.trim()} className="h-11 rounded-xl border border-edge px-4 text-[15px] font-medium disabled:opacity-40">
+          {A.videoAdd}
+        </button>
+        <p className="basis-full text-[13px] text-stone">{A.videoHint}</p>
+      </form>
 
       {staged.length > 0 && (
         // Each chosen file with the name technicians will see as the source; the file's own name is the suggestion.
@@ -1053,7 +1085,7 @@ function Documents({ kb, embeddings, onChanged }: { kb: Kb; embeddings: string |
                 <p className="flex flex-wrap gap-x-2 text-[13px] text-stone">
                   <span className="rounded bg-mist px-1.5 text-graphite">{d.origin === "customer" ? T.doc.customer : d.origin === "team" ? T.doc.team : d.origin === "field" ? T.doc.field : T.doc.manufacturer}</span>
                   <span>
-                    <span className="font-mono">{d.passages}</span> <span>{d.unit === "page" ? A.pages : d.unit === "slide" ? A.slides : A.parts}</span>
+                    <span className="font-mono">{d.passages}</span> <span>{d.unit === "page" ? A.pages : d.unit === "slide" ? A.slides : d.unit === "clip" ? A.clips : A.parts}</span>
                   </span>
                   <span className="font-mono">{size(d.bytes)}</span>
                   <span className="font-mono uppercase">{d.ext.slice(1)}</span>

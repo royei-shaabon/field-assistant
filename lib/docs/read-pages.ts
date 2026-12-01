@@ -54,6 +54,8 @@ function job() {
   return (files ??= { prompt: fs.readFileSync(path.join(dir, "prompt.md"), "utf8"), schema: JSON.parse(fs.readFileSync(path.join(dir, "schema.json"), "utf8")) });
 }
 
+export const DRAWING_NOTE = "Labels printed in a drawing on this page. Only a line that pairs a number with a name says they belong together; the drawing itself shows the rest.";
+
 export type PagePicture = { data: string; mediaType: "image/png" };
 
 // What the model read on one page. An empty text when it added nothing. Throws when the model
@@ -70,7 +72,10 @@ export async function readPage(client: ModelClient, picture: PagePicture, extrac
   });
   const reply = JSON.parse(response.text ?? "") as { kind?: unknown; text?: unknown };
   if (reply.kind === "nothing" || typeof reply.text !== "string") return "";
-  return reply.text.replace(/\r/g, "").trim().slice(0, MAX_READ_CHARS);
+  const text = reply.text.replace(/\r/g, "").trim().slice(0, MAX_READ_CHARS);
+  // Labels of a drawing are not a table: whoever reads them later has to know that the list does
+  // not say which label belongs to which number, unless a line pairs them itself.
+  return text && reply.kind === "drawing" ? `${DRAWING_NOTE}\n${text}` : text;
 }
 
 export type ReadProgress = { read: number; left: number; failed: number };

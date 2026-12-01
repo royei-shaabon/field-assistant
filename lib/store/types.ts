@@ -50,8 +50,9 @@ export type DocMeta = {
   // Pages that were read from their picture (whether or not anything was added), so they are not read twice.
   pictured?: number[];
   // "page" for a PDF (n is the real page number) and for a picture (one page), "slide" for a
-  // presentation (n is the slide's number), "part" for everything else.
-  unit: "page" | "part" | "slide";
+  // presentation (n is the slide's number), "clip" for a stretch of a video (its text starts with
+  // the minutes it covers), "part" for everything else.
+  unit: "page" | "part" | "slide" | "clip";
   mime: string;
   ext: string;
   bytes: number;

@@ -1450,7 +1450,7 @@ test("skills and tools: a skill is a written responsibility, a tool is one actio
 
   // A job is one internal model call; one kept in a folder has its prompt and its schema there.
   for (const job of registry.jobs) {
-    assert.ok(["main", "fast"].includes(job.model), job.name);
+    assert.ok(["main", "fast", "video"].includes(job.model), job.name);
     if (job.where.startsWith("jobs/")) for (const file of ["prompt.md", "schema.json"]) assert.ok(fs.existsSync(path.join(root, job.where, file)), `${job.where}/${file}`);
   }
   assert.deepEqual(registry.jobs.filter((j) => j.where.startsWith("jobs/")).map((j) => j.name).sort(), fs.readdirSync(path.join(root, "jobs")).sort());
@@ -2525,5 +2525,25 @@ test("a picture is one page waiting to be read, and captions say which minutes t
   const vtt = "WEBVTT\n\n00:05.000 --> 00:09.000\nCheck the belt tension.\n\n00:09.000 --> 00:12.000\nIt should move about a thumb's width.\n";
   assert.deepEqual(captionParts(vtt), ["[0:05-0:12]\nCheck the belt tension. It should move about a thumb's width."]);
   const captions = await read("belt video.vtt", Buffer.from(vtt));
-  assert.deepEqual([captions.doc.unit, captions.passages.length], ["part", 1]);
+  assert.deepEqual([captions.doc.unit, captions.passages.length], ["clip", 1]);
+});
+
+test("a watched video becomes timed parts, and only a YouTube link is passed to the provider", async () => {
+  const { cleanSegments, segmentText, youtubeLink, videoMime } = await import("../lib/video/gemini");
+  const segments = cleanSegments([
+    { from: "00:00", to: "00:09", said: "Turn the keyswitch to RUN for 3 minutes.", shown: "" },
+    { from: "00:09", to: "00:31", said: "", shown: "On screen: Tighten to 30 N·m (22 lb ft)" },
+    { from: "00:05", to: "00:07", said: "out of order", shown: "" },
+    { from: "bad", to: "00:40", said: "no time", shown: "" },
+    { from: "00:40", to: "00:50", said: "", shown: "" },
+    { from: "1:02:03", to: "1:02:10", said: "<b>Check for leaks.</b>", shown: "" },
+  ]);
+  assert.deepEqual(segments.map((s) => [s.from, s.to]), [[0, 9], [9, 31], [3723, 3730]]);
+  assert.equal(segmentText(segments[1]), "[0:09-0:31]\nShown: On screen: Tighten to 30 N·m (22 lb ft)");
+  assert.equal(segments[2].said, "bCheck for leaks./b");
+  assert.equal(youtubeLink("https://youtu.be/9hE5-98ZeCg?t=10"), "https://www.youtube.com/watch?v=9hE5-98ZeCg");
+  assert.equal(youtubeLink("https://www.youtube.com/watch?v=9hE5-98ZeCg&list=x"), "https://www.youtube.com/watch?v=9hE5-98ZeCg");
+  for (const bad of ["http://www.youtube.com/watch?v=9hE5-98ZeCg", "https://youtube.com.evil.example/watch?v=9hE5-98ZeCg", "https://169.254.169.254/latest", "https://www.youtube.com/watch", 5]) assert.equal(youtubeLink(bad), null);
+  assert.equal(videoMime(".MP4"), "video/mp4");
+  assert.equal(videoMime(".pdf"), undefined);
 });

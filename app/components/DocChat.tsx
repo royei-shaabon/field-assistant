@@ -68,7 +68,7 @@ export function SourceLink({ kbId, source, pages, dark = false }: { kbId: string
         </span>
         <span>{pages_}</span>
         {/* A model read this page from its picture: said on its own line, so it is never cut off. */}
-        {source.read && <span>{T.doc.sourceRead}</span>}
+        {source.read && <span>{source.unit === "clip" ? T.doc.sourceWatched : T.doc.sourceRead}</span>}
         {/* Field experience of the customer's own team, approved by the implementer: never shown as the manufacturer's word. */}
         {source.origin === "team" && <span>{T.doc.sourceTeam}</span>}
         {/* One technician reported it and nobody checked it yet: said plainly beside the source. */}

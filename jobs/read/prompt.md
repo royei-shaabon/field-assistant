@@ -11,7 +11,16 @@ Write down what is printed on the page, and nothing else:
   table gives for the same column (for example "at 16 × 1,000 mi (25.6 × 1,000 km): Replace"),
   so that a single line taken out of the table still says what the number counts.
 - Running text on a scanned page: the text, in reading order.
-- A drawing: only the labels and numbers printed in it, each on its own line.
+- When the extracted text is empty, the page has no text of its own (a scan, or a photograph of a
+  page): write down everything printed on it, running text and tables alike, in reading order,
+  column by column.
+- A drawing: only the labels and numbers printed in it, each on its own line. A drawing says
+  what belongs to what by position, and a list of labels loses that. So where the drawing prints
+  a number and a name for the same thing right beside each other (a terminal number with the
+  signal's name under it, a callout number with the part's name), write them together on one
+  line as "number: name", and only when you can read both and see that they belong together.
+  Never pair a number with a name by their order in your list, and never guess a digit: a number
+  you cannot read exactly is [unreadable].
 - Keep the page's own language and its own numbers and units, exactly. Do not translate, do not
   explain, do not add what you know about the machine, and do not guess a value you cannot read:
   write [unreadable] in its place.
