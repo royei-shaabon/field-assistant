@@ -82,13 +82,23 @@ async function post(
   onPartial: (p: PartialAnswer) => void,
   signal: AbortSignal,
 ): Promise<Reply> {
+  // What the technician felt, for the performance page: until the first words, and until the whole answer.
+  const sent = Date.now();
+  const asked = "kind" in input && input.kind === "ask";
+  const felt = (event: "first" | "whole" | "failed") => {
+    if (asked && meta.channel === "chat" && !meta.conversationId.startsWith("eval-")) void fetch("/api/felt", { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true, body: JSON.stringify({ event, ms: Date.now() - sent, kbId, picture: "images" in input && Array.isArray(input.images) && input.images.length > 0 }) }).catch(() => {});
+  };
+  let first = false;
   const res = await fetch("/api/conversation", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kbId, events, input, ...meta }),
     signal,
   });
-  if (!res.ok || !res.body) throw new HttpError(res.status);
+  if (!res.ok || !res.body) {
+    if (res.status !== 401) felt("failed");
+    throw new HttpError(res.status);
+  }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -102,8 +112,15 @@ async function post(
       if (!line) continue;
       const msg = JSON.parse(line) as { progress?: Progress; partial?: PartialAnswer; result?: Reply; error?: string };
       if (msg.progress) onProgress(msg.progress);
-      if (msg.partial) onPartial(msg.partial);
-      if (msg.result) return msg.result;
+      if (msg.partial) {
+        if (!first) felt("first");
+        first = true;
+        onPartial(msg.partial);
+      }
+      if (msg.result) {
+        felt("whole");
+        return msg.result;
+      }
       if (msg.error) throw new Error(msg.error);
     }
     if (done) throw new Error("stream ended without a result");

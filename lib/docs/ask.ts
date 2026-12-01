@@ -587,6 +587,8 @@ export type AskTiming = {
   // Steps the model wrote in its final draft. More than were shown means some failed the source check.
   written?: number;
   // Of those, the steps that state a number, and the ones stating a number their page does not print.
+  // Placing marks on the technician's own picture: one careful look per part, after the answer is written.
+  marks?: number;
   numbered?: number;
   numbersOff?: number;
   total: number;
@@ -736,7 +738,10 @@ export async function askDocuments(
       });
       timing.numbered = stated.length;
       timing.numbersOff = stated.filter(Boolean).length;
-      const checked = await placedMarks(verifyDraft(draft, seen, input.question, frameSizes, shots, input.ideas !== false, audience), draft, input.look);
+      const verified = verifyDraft(draft, seen, input.question, frameSizes, shots, input.ideas !== false, audience);
+      const marking = Date.now();
+      const checked = await placedMarks(verified, draft, input.look);
+      timing.marks = Date.now() - marking;
       return { ...done(checked), ...(draft.reports_fix === true && input.question ? { reported: true } : {}) };
     }
     if (!errors.length) errors.push("too many turns");

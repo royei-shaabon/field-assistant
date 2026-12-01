@@ -118,7 +118,7 @@ export async function POST(request: Request) {
             const t = timing;
             // The answer's own parts: the small model's plan, the first search, page pictures, the
             // main model's turns, the skills it ran. They add up to "answer" above.
-            if (t) for (const [name, ms] of [["plan", t.plan], ["search", t.search], ["images", t.images], ["model", t.turns.reduce((n, x) => n + x.total, 0)], ["tools", t.tools]] as const) stage?.add(`answer.${name}`, ms);
+            if (t) for (const [name, ms] of [["plan", t.plan], ["search", t.search], ["images", t.images], ["model", t.turns.reduce((n, x) => n + x.total, 0)], ["tools", t.tools], ["marks", t.marks ?? 0]] as const) stage?.add(`answer.${name}`, ms);
             // What the technician waited for before anything appeared: stages of their own in the performance book.
             if (t?.firstTitle) notePerf("ask.first_title", t.firstTitle, {}, { env: envId, kb: kbId, channel: meta.channel });
             if (t?.firstStep) notePerf("ask.first_step", t.firstStep, { plan: t.plan, search: t.search, images: t.images }, { env: envId, kb: kbId, channel: meta.channel });

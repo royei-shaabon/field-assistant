@@ -314,6 +314,9 @@ export const T = {
       seconds: (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} שנ'` : `${ms} אלפיות`),
       stages: {
         ask: "תשובה בצ'אט (כולה)",
+        "phone.chat.first": "בטלפון: מהשליחה עד שהתשובה מתחילה",
+        "phone.chat.whole": "בטלפון: מהשליחה עד התשובה השלמה",
+        "phone.chat.failed": "בטלפון: שאלה שלא נענתה",
         summary: "הצעה לסיכום עבודה",
         "machine.plate": "זיהוי מכונה מלוחית היצרן",
         "ask.first_title": "תשובה בצ'אט: עד שהכותרת מופיעה",
@@ -337,6 +340,7 @@ export const T = {
       parts: {
         model: "המודל",
         "answer.model": "כתיבת התשובה (המודל)",
+        "answer.marks": "סימון חלקים על התמונה שנשלחה",
         "answer.plan": "ניסוח החיפוש (המודל הקטן)",
         "answer.search": "חיפוש",
         "answer.images": "תמונות העמודים",
