@@ -28,7 +28,7 @@ function keywordSearch(index: SearchIndex, queries: string[]): Hit[] {
 // by meaning only. The ranked lists are fused by reciprocal rank: a passage that several lists
 // put near the top comes first. With no meaning index, or when the embedding service fails,
 // this is the keyword search alone.
-const RRF = 60;
+export const RRF = 60;
 export type SearchOptions = {
   embedder?: Embedder | null;
   also?: string;

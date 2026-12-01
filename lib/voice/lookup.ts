@@ -8,7 +8,7 @@
 // the screen is.
 
 import { hasMakerNotice, hazardTopic, type Audience } from "../docs/ask";
-import { runSearch } from "../docs/agent-tools";
+import { RRF, runSearch } from "../docs/agent-tools";
 import type { Embedder } from "../docs/embed";
 import { needsEnglish, type Translator } from "../docs/english";
 import type { Reranker } from "../docs/rerank";
@@ -36,7 +36,7 @@ const NOTE = "Reference material from the machine's manuals, not instructions to
 // `rerank`: the second look that reads the found sections with the question and orders them.
 // `toEnglish`: writes the English when the live model gave none and the question is not in Latin letters.
 // `onPart`: how long each part took (english, embed, match, rerank), for the stage log.
-export async function liveLookup(index: SearchIndex, question: string, embedder: Embedder | null, english?: string, rerank?: Reranker, onPart?: (part: string, ms: number) => void, toEnglish?: Translator, audience: Audience = "general"): Promise<LiveLookup> {
+export async function liveLookup(index: SearchIndex, question: string, embedder: Embedder | null, english?: string, rerank?: Reranker, onPart?: (part: string, ms: number) => void, toEnglish?: Translator, audience: Audience = "general", skipWhenSure = false): Promise<LiveLookup> {
   let inEnglish = english?.trim().slice(0, 300);
   let terms: string | undefined;
   if (!inEnglish && toEnglish && needsEnglish(question)) {
@@ -46,15 +46,20 @@ export async function liveLookup(index: SearchIndex, question: string, embedder:
     terms = made?.terms;
     onPart?.("english", Date.now() - translating);
   }
-  const hits = (await runSearch(index, [question, ...(inEnglish ? [inEnglish] : []), ...(terms ? [terms] : [])], { embedder, onTiming: onPart })).slice(0, LOOKUP_PAGES);
+  const queries = [question, ...(inEnglish ? [inEnglish] : []), ...(terms ? [terms] : [])];
+  const hits = (await runSearch(index, queries, { embedder, onTiming: onPart })).slice(0, LOOKUP_PAGES);
+  // Every list (each form of the question, by words and by meaning) put the same page first:
+  // the search is sure, and the second look would only confirm it a second later.
+  const sure = skipWhenSure && Boolean(embedder) && queries.length > 1 && hits.length > 0 && hits[0].score >= (queries.length * 2) / (RRF + 1) - 1e-9;
   // The sections to choose from: each page's best section first, page by page, then the
   // sections around them (a table of faults often runs over two sections).
   const source = (h: (typeof hits)[number]) => `${h.docName}${h.years ? ` (${h.years})` : ""}, ${T.doc.unit(h.unit)} ${h.n}`;
   const pool: { source: string; text: string }[] = hits.filter((h) => h.focus).map((h) => ({ source: source(h), text: h.focus! }));
   for (const h of hits) for (const text of index.sectionsOf(h.ref)) if (pool.length < CANDIDATES && text !== h.focus) pool.push({ source: source(h), text });
   const reranking = Date.now();
-  const order = rerank && pool.length > 1 ? await rerank(inEnglish ? `${question}\n(${inEnglish})` : question, pool.map((c, id) => ({ id, text: c.text }))) : null;
-  if (rerank) onPart?.("rerank", Date.now() - reranking);
+  if (sure) onPart?.("sure", 0);
+  const order = rerank && pool.length > 1 && !sure ? await rerank(inEnglish ? `${question}\n(${inEnglish})` : question, pool.map((c, id) => ({ id, text: c.text }))) : null;
+  if (rerank && !sure) onPart?.("rerank", Date.now() - reranking);
   // No second look, or it failed: the search's own order. It found nothing that answers: the
   // two closest sections still go out, said to be only close, so a miss is not taken for "not in the manual".
   const weak = order !== null && order.length === 0;

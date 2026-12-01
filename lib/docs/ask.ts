@@ -489,6 +489,7 @@ export async function placedMarks(result: DocResult, draft: Draft, look: MarkLoo
 const PLAN_SYSTEM = `A field technician asks a question in Hebrew about a machine. Their knowledge base holds the documents listed in the input.
 Each document in the input states its language. Write 2 to 4 short keyword search queries in that language (for an English manual, English queries, whatever language the question is in) that would find the passages answering the question: the direct term, a synonym, and where a manual would put it (for example "tire pressure", "specifications tires").
 The list says what each document covers. When the technician's word could mean parts that different documents describe (the same everyday word for two components of the machine), write a query in the terms of each of those documents.
+When the message is a fault, an alarm or a message on a controller, it names a system of the machine: besides the query for the fault itself, write one for the check of that system in the document that covers it (an oil pressure alarm on a controller: the engine manual's oil level check).
 When the question asks when or how often something is done, one of the queries names the maintenance or service schedule (the interval table), because intervals are printed there and not in the procedure itself.
 If photos are attached, use what they show (an indicator, a part) to choose the terms.
 If the question only makes sense with the conversation history, use the history to complete it.
@@ -680,6 +681,7 @@ export async function askDocuments(
   };
 
   try {
+    let sentBack = false;
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       if (signal?.aborted) {
         errors.push("client disconnected");
@@ -732,6 +734,15 @@ export async function askDocuments(
       if (!validate(draft)) {
         errors.push(`schema: ${new Ajv().errorsText(validate.errors)}`);
         break;
+      }
+      // "Not in the documents" after reading only the first search's passages, without one search
+      // of its own, is too quick: the first queries are a small model's guess. Once, the agent is
+      // sent back to search in other words before the technician is told there is nothing.
+      if (draft.kind === "not_found" && !sentBack && seen.size > 0 && searches.length === (head ? 1 : 0)) {
+        sentBack = true;
+        messages.push(reply.assistant);
+        messages.push({ role: "user", content: [{ type: "text", text: "Before you conclude that the documents do not cover this: search once yourself with other terms (a synonym, the name a manual would give the part or the fault, the section a manual would put it in). If that finds nothing that answers, return not_found again." }] });
+        continue;
       }
       timing.written = draft.steps.length;
       const stated = draft.steps.flatMap((s) => {

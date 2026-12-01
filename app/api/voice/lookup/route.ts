@@ -37,12 +37,15 @@ export async function POST(request: Request) {
   client ??= new AnthropicModelClient();
   const english = typeof body?.english === "string" ? body.english : undefined;
   const audience = audienceOf(await (await envStore()).getSettings().catch(() => ({})));
-  const key = `${envId}/${audience}/${kb.meta.id}/${kb.meta.updatedAt}/${sameQuestionKey(question)}/${sameQuestionKey(english ?? "")}`;
+  // LOOKUP_SURE=skip: when every search agrees on the first page, the second look is skipped. The header is for measuring both ways.
+  const asked = request.headers.get("x-lookup-sure");
+  const skipWhenSure = asked ? asked === "skip" : process.env.LOOKUP_SURE === "skip";
+  const key = `${envId}/${audience}/${skipWhenSure ? "sure" : "look"}/${kb.meta.id}/${kb.meta.updatedAt}/${sameQuestionKey(question)}/${sameQuestionKey(english ?? "")}`;
   const cached = recent.get(key);
   // embed, match and rerank are timed inside the lookup; what is left here is glue.
   const found =
     cached ??
-    (await liveLookup(kb.index, question, embedder(), english, modelReranker(client), (part, ms) => stage.add(part, ms), modelTranslator(client), audience).catch((e) => {
+    (await liveLookup(kb.index, question, embedder(), english, modelReranker(client), (part, ms) => stage.add(part, ms), modelTranslator(client), audience, skipWhenSure).catch((e) => {
       stage.fail(e);
       throw e;
     }));

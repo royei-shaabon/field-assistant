@@ -40,6 +40,8 @@ const chatArg = process.argv.find((a) => a === "--chat" || a.startsWith("--chat=
 const firstSearch = process.argv.find((a) => a.startsWith("--first-search="))?.split("=")[1];
 // --no-page-images answers without the manual pages as pictures (an experiment: what do they cost?).
 const noPageImages = process.argv.includes("--no-page-images");
+// --lookup-sure=skip|look asks the live search to skip (or keep) the second look when every search agrees (an experiment).
+const lookupSure = process.argv.find((a) => a.startsWith("--lookup-sure="))?.split("=")[1];
 const chatEvery = chatArg ? Math.max(1, Number(chatArg.split("=")[1]) || 3) : 0;
 
 type ChatStep = { source?: { n?: number; docName?: string } };
@@ -155,7 +157,7 @@ async function main() {
         started = Date.now();
         res = await fetch(`${base}/api/voice/lookup`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Cookie: cookie, "x-ridd-env": set.env, "x-ridd-measuring": "1" },
+          headers: { "Content-Type": "application/json", Cookie: cookie, "x-ridd-env": set.env, "x-ridd-measuring": "1", ...(lookupSure ? { "x-lookup-sure": lookupSure } : {}) },
           body: JSON.stringify({ kbId: set.kb, question: q.he, conversationId: "eval-rag", ...(hebrewOnly ? {} : { english: q.en }) }),
         });
         if (res.status !== 429 || attempt >= 12) break;

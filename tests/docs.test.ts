@@ -2547,3 +2547,45 @@ test("a watched video becomes timed parts, and only a YouTube link is passed to 
   assert.equal(videoMime(".MP4"), "video/mp4");
   assert.equal(videoMime(".pdf"), undefined);
 });
+
+test("the live search skips the second look only when asked and every list agrees on the first page", async () => {
+  const { liveLookup } = await import("../lib/voice/lookup");
+  const { RRF } = await import("../lib/docs/agent-tools");
+  const hit = (n: number, score: number) => ({ ref: `d:${n}`, docId: "d", docName: "SAMPLE manual", origin: "manufacturer" as const, unit: "page" as const, n, text: `SAMPLE page ${n}`, focus: `SAMPLE section ${n}`, score });
+  let looks = 0;
+  const rerank = async (_q: string, items: { id: number }[]) => { looks++; return items.map((i) => i.id).reverse(); };
+  const index = (top: number) => ({ hasVectors: () => true, search: () => [hit(1, 0), hit(2, 0)], semantic: () => (top === 1 ? [hit(1, 0), hit(2, 0)] : [hit(2, 0), hit(1, 0)]), sectionsOf: () => [] });
+  const embedder = { model: "m", embed: async (texts: string[]) => texts.map(() => new Float32Array(2)) };
+  // All four lists (two forms of the question, by words and by meaning) put page 1 first.
+  const sure = await liveLookup(index(1) as never, "SAMPLE שאלה", embedder as never, "SAMPLE question", rerank, undefined, undefined, "qualified", true);
+  assert.equal(looks, 0);
+  assert.match(sure.passages[0].source, /1$/);
+  // Not asked for: the second look runs as before.
+  await liveLookup(index(1) as never, "SAMPLE שאלה", embedder as never, "SAMPLE question", rerank, undefined, undefined, "qualified", false);
+  assert.equal(looks, 1);
+  // The lists disagree: the second look decides, even when skipping is allowed.
+  await liveLookup(index(2) as never, "SAMPLE שאלה", embedder as never, "SAMPLE question", rerank, undefined, undefined, "qualified", true);
+  assert.equal(looks, 2);
+  assert.equal(RRF, 60);
+});
+
+test("the agent is sent back to search once before it may say the documents do not cover a question", async () => {
+  const { kb, docId } = await sampleKb();
+  // The first search found passages, and the model says "not found" without searching itself: it is sent back once.
+  const quick = new FakeAgent([{ final: draft({ kind: "not_found" }) }, () => ({ search: ["rear tyre pressure"] }), { final: draft({ steps: [{ text: "SAMPLE אחורי 225", ref: `${docId}:3`, quote: "Rear tyre pressure is 225 kPa when cold." }] }) }]);
+  quick.plan = ["tyre"];
+  const found = await askDocuments(quick, kb.index, { kbName: "x", docs: kb.docs, question: "כמה אוויר מאחור?", images: [], history: [] });
+  assert.equal(found.result.kind, "answer");
+  assert.equal(quick.turns.length, 3);
+  assert.match(JSON.stringify(quick.turns[1].messages.at(-1)), /search once yourself/);
+  // It says "not found" again: that stands, and it is not sent back a second time.
+  const stubborn = new FakeAgent([{ final: draft({ kind: "not_found" }) }, { final: draft({ kind: "not_found" }) }]);
+  stubborn.plan = ["tyre"];
+  const none = await askDocuments(stubborn, kb.index, { kbName: "x", docs: kb.docs, question: "כמה עולה צמיג?", images: [], history: [] });
+  assert.deepEqual([none.result.kind, stubborn.turns.length], ["not_found", 2]);
+  // The agent searched itself before giving up: its "not found" is taken at once.
+  const searched = new FakeAgent([() => ({ search: ["price"] }), { final: draft({ kind: "not_found" }) }]);
+  searched.plan = ["tyre"];
+  await askDocuments(searched, kb.index, { kbName: "x", docs: kb.docs, question: "כמה עולה צמיג?", images: [], history: [] });
+  assert.equal(searched.turns.length, 2);
+});
