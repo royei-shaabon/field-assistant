@@ -475,10 +475,31 @@ export function CallView({
       },
     });
     (async () => {
-      const res = await fetch("/api/voice/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kbId, video: kind === "video", events: eventsRef.current }) }).catch(() => null);
-      const body = res?.ok ? ((await res.json()) as { url: string; model: string }) : null;
+      // The call's own clock, for the lines that are written here and not by the live call.
+      const began = Date.now();
+      const note = (type: "state" | "error", text: string) => traced.current.push({ type, text, t: Date.now() - began });
+      // Asking for a live call. A server that is just waking up can lose one request (the call
+      // of 30/11 fell back to the slow classic call that way, and nobody knew): ask up to three
+      // times, and write down why a call did not go live, so it is never a silent fallback.
+      let body: { url: string; model: string } | null = null;
+      let why = "";
+      for (let attempt = 0; attempt < 3 && !body && !cancelled; attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, 700 * attempt));
+        const asked = Date.now();
+        const res = await fetch("/api/voice/live", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kbId, video: kind === "video", events: eventsRef.current }) }).catch(() => null);
+        body = res?.ok ? ((await res.json().catch(() => null)) as { url: string; model: string } | null) : null;
+        why = body ? "" : res ? `the server answered ${res.status}` : "no answer from the server";
+        note("state", `live call asked (try ${attempt + 1}): ${body ? "ok" : why}, ${Date.now() - asked} ms`);
+        // A plain refusal (live calls are off, too many calls) will not change on another try.
+        if (res && !res.ok && res.status < 500 && res.status !== 408) break;
+      }
       if (cancelled) return;
-      if (!body) return setMode("classic");
+      if (!body) {
+        note("error", `classic call: ${why}`);
+        flushTrace.current();
+        setProblem(T.call.classicNow);
+        return setMode("classic");
+      }
       try {
         await call.start(body.url, body.model, kind === "video" ? frame : undefined);
         if (cancelled) return call.stop();
@@ -493,9 +514,14 @@ export function CallView({
           else if (step === "end") hangUp.current(false);
         }, 1000);
         setMode("live");
-      } catch {
+      } catch (e) {
         call.stop();
-        if (!cancelled) setMode("classic");
+        note("error", `classic call: the live call did not start (${(e as Error).message.slice(0, 80)})`);
+        flushTrace.current();
+        if (!cancelled) {
+          setProblem(T.call.classicNow);
+          setMode("classic");
+        }
       }
     })();
     // Only when the call screen closes. Not when the mode changes: moving from "starting" to

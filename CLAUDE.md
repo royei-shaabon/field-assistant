@@ -25,6 +25,14 @@
   ושל התשובה, הערוץ (כתיבה, קול, וידאו), הסוג וזמן התגובה (`log/<יום>/`). לא נשמרים תמונות, וידאו או קול. הסרת שיחה בטלפון מסמנת אותה
   ביומן (`log/removed/`), לא מוחקת. מוני היום וזמני התגובה ב-`metrics/<יום>.json`. המסכים: "שיחות" ו"סקירה" (`AdminDash.tsx`,
   `/api/admin/conversations`, `/api/admin/dashboard`); האדמין הראשי רואה את כל הסביבות.
+- **ספר הביצועים (בהוראת המשתמש, 30/11: למצוא כל צוואר בקבוק וכל עיכוב, מתועד במערכת; `lib/server/perf.ts`, `instrumentation.ts`, `/api/admin/perf`,
+  `Performance` ב-`AdminDash.tsx`, העמוד "ביצועים"):** כל שלב שנמדד ב-`span` נרשם גם לסביבה שלו (`perf/<יום>.json`): כמה פעמים רץ, סכום ומקסימום,
+  התפלגות לפי סלים (`PERF_BUCKETS`), הזמן של כל חלק בתוכו, ו-40 הריצות הארוכות ביותר עם החלקים שלהן. נרשמות גם עליות של השרת (`instance.start`),
+  ומה שהטכנאי הרגיש בשיחה חיה, שמגיע מהטלפון דרך `/api/voice/trace`: `call.response` (מהמילה האחרונה עד הקול הראשון), `call.tool.<כלי>`,
+  `call.fallback` (שיחה שלא עלתה כשיחה חיה, עם הסיבה) ו-`call.error`. מספרים ושמות בלבד, בלי תוכן. המצב יושב על `globalThis`, כי Next בונה את קוד
+  העלייה ואת כל route בנפרד. שלב חדש שנמדד ב-`span` מופיע במסך בלי קוד נוסף; שם בעברית מוסיפים ב-`T.admin.perf.stages`.
+  **שיחה שלא עולה כשיחה חיה כבר לא שקטה (`Call.tsx`):** הבקשה ל-`/api/voice/live` נשלחת עד שלוש פעמים, הסיבה נרשמת ברישום השיחה, והטכנאי רואה
+  שזו השיחה הרגילה והאיטית. (ב-30/11 בקשה אחת אבדה בזמן שהשרת עלה, והשיחה עברה לקלאסית בלי שאיש ידע.)
 - **לוגים (`lib/server/log.ts`):** שורת JSON אחת לכל אירוע (`severity`, `event`, `env`, `ms`), ש-Cloud Logging יודע לסנן. האירועים:
   `ask.start`, `ask.timing` (כל שלב באלפיות שנייה), `ask.done`, `ask.slow` (מעל 15 שניות), `ask.failed`, `ask.rate_limited`, `live.token`,
   `live.lookup`, `live.lookup_slow` (מעל 3 שניות), `live.hints_refused`, `live.look`, `live.look_slow` (מעל 6 שניות), `survey.done`, `upload.done`, `index.step`, `admin.try`, `admin.gaps`, `auth.ok`, `auth.failed`, `env.created`, `env.updated`.

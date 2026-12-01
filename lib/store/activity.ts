@@ -209,6 +209,25 @@ export class Activity {
     return Promise.all(dates.map((d) => this.day(d)));
   }
 
+  // The performance book of one day (lib/server/perf.ts): how long each stage of work took.
+  async perfDay<T extends { date: string }>(date: string): Promise<T> {
+    const empty = { date, stages: {}, slow: [], starts: [] } as unknown as T;
+    try {
+      const raw = await this.driver.read(`perf/${date}.json`);
+      return raw ? { ...empty, ...(JSON.parse(raw.toString("utf8")) as T) } : empty;
+    } catch {
+      return empty;
+    }
+  }
+
+  perf<T extends { date: string }>(date: string, change: (day: T) => void): Promise<void> {
+    return inTurn(`${this.scope}/perf/${date}`, async () => {
+      const day = await this.perfDay<T>(date);
+      change(day);
+      await this.driver.write(`perf/${date}.json`, Buffer.from(JSON.stringify(day)));
+    });
+  }
+
   // Changes today's numbers. `change` gets the day and edits it in place.
   measure(change: (day: DayMetrics) => void, now = new Date()): Promise<void> {
     const date = dayOf(now);

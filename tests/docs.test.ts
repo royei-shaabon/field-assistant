@@ -2382,3 +2382,48 @@ test("barge-in follows the echo: the model's own voice from the speaker does not
   const text = told.parts.map((p) => p.text).join("\n");
   for (const rule of ["Never start the sentence you were saying again", "the diagnosis starts in that same turn", "Do not argue about what the camera shows", "at a brisk, natural pace"]) assert.ok(text.includes(rule), rule);
 });
+
+test("the performance book: every stage is counted with its parts, the slowest runs are kept, and days merge", async () => {
+  const { addRun, about, emptyPerf, flushPerf, mergePerf, notePerf, noteStart, readPerf, PERF_BUCKETS } = await import("../lib/server/perf");
+  const day = emptyPerf("2026-11-30");
+  for (const ms of [300, 700, 900, 5000]) addRun(day, { at: "2026-11-30T10:00:00.000Z", event: "ask", ms, parts: { "answer.model": ms * 0.8, "answer.plan": ms * 0.2 } });
+  addRun(day, { at: "2026-11-30T10:01:00.000Z", event: "live.look", ms: 20000, parts: { model: 19000 }, failed: true });
+  const ask = day.stages.ask;
+  assert.deepEqual([ask.n, ask.failed, ask.maxMs, ask.sumMs], [4, 0, 5000, 6900]);
+  assert.deepEqual(ask.buckets, [1, 2, 0, 0, 1, 0, 0], "under 0.5s, under 1s, ..., under 8s");
+  assert.equal(ask.parts["answer.model"], 5520);
+  assert.equal(about(ask, 0.5), 1000, "half of the answers finished within a second");
+  assert.equal(about(ask, 0.9), 8000);
+  assert.equal(day.stages["live.look"].buckets[PERF_BUCKETS.length], 1, "above the last edge");
+  assert.deepEqual(day.slow.map((r) => r.ms), [20000, 5000, 900, 700, 300], "slowest first");
+  // Days add up; the slowest list stays bounded.
+  const other = emptyPerf("2026-11-29");
+  for (let i = 0; i < 60; i++) addRun(other, { at: "2026-11-29T10:00:00.000Z", event: "ask", ms: 100 + i, parts: {} });
+  const both = mergePerf([day, other]);
+  assert.deepEqual([both.stages.ask.n, both.slow.length, both.slow[0].ms], [64, 40, 20000]);
+
+  // A finished stage reaches the book through the stage logger, and is read back with what still waits.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "perf-"));
+  const before = process.env.DATA_DIR;
+  process.env.DATA_DIR = dir;
+  try {
+    notePerf("ask", 1234, { "answer.model": 1000, bad: "x" }, { env: "main", kb: "kb1", kind: "answer", question: "SAMPLE must not be kept" });
+    noteStart();
+    const waiting = await readPerf("main", ["2026-11-30"]);
+    assert.ok(waiting.stages.ask.n >= 1 && waiting.starts.length >= 1, "what was not written yet is shown too");
+    await flushPerf();
+    const stored = await readPerf("main", [new Date().toISOString().slice(0, 10)]);
+    const run = stored.slow.find((r) => r.ms === 1234)!;
+    assert.deepEqual([run.event, run.kb, run.note, run.parts], ["ask", "kb1", "answer", { "answer.model": 1000 }]);
+    assert.ok(!JSON.stringify(stored).includes("SAMPLE must not be kept"), "only numbers and names are kept");
+  } finally {
+    if (before === undefined) delete process.env.DATA_DIR;
+    else process.env.DATA_DIR = before;
+  }
+  // The screen's route is the implementer's; the trace route feeds the delays a technician felt.
+  const read = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p), "utf8");
+  assert.ok(read("app", "api", "admin", "perf", "route.ts").includes("isAdmin()"));
+  assert.match(read("app", "api", "voice", "trace", "route.ts"), /notePerf\("call\.response"/);
+  assert.match(read("app", "components", "Call.tsx"), /classic call: /, "a call that does not go live says why");
+  assert.match(read("instrumentation.ts"), /setPerfSink\(notePerf\)/);
+});

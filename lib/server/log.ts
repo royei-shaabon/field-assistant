@@ -45,6 +45,13 @@ export type Span = {
   fail(error: unknown, extra?: Fields): number;
 };
 
+// Where finished stages also go (lib/server/perf.ts sets it; a test or a script runs without it).
+// It lives on the process, not in this module: the server builds its startup code and each
+// route separately, and a variable here would be a different one in each of them.
+type PerfSink = (event: string, ms: number, parts: Record<string, number>, fields: Fields, failed: boolean) => void;
+const shared = globalThis as { __riddPerfSink?: PerfSink };
+export const setPerfSink = (sink: PerfSink | undefined) => void (shared.__riddPerfSink = sink);
+
 export function span(event: string, fields: Fields = {}): Span {
   const started = Date.now();
   let last = started;
@@ -63,10 +70,13 @@ export function span(event: string, fields: Fields = {}): Span {
     end(extra = {}) {
       const ms = close();
       log.info(event, { ...fields, ...extra, ms, parts });
+      // Kept for the implementer's performance screen as well (numbers and names only).
+      shared.__riddPerfSink?.(event, ms, parts, { ...fields, ...extra }, false);
       return ms;
     },
     fail(error, extra = {}) {
       const ms = close();
+      shared.__riddPerfSink?.(event, ms, parts, { ...fields, ...extra }, true);
       log.error(event, error, { ...fields, ...extra, ms, parts });
       return ms;
     },

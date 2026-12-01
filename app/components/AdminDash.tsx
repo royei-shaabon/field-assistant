@@ -613,3 +613,130 @@ export function TryQuestion({ kbId }: { kbId: string }) {
     </section>
   );
 }
+
+// --- where the time goes ----------------------------------------------------------------------
+
+type StagePerf = { n: number; failed: number; sumMs: number; maxMs: number; buckets: number[]; parts: Record<string, number> };
+type SlowRun = { at: string; event: string; ms: number; parts: Record<string, number>; kb?: string; note?: string; failed?: true };
+type Perf = { days: number; buckets: number[]; perf: { stages: Record<string, StagePerf>; slow: SlowRun[]; starts: string[] } };
+
+// The time below which this share of the runs finished, read off the buckets.
+function within(stage: StagePerf, edges: number[], share: number): number {
+  let seen = 0;
+  for (let i = 0; i < stage.buckets.length; i++) {
+    seen += stage.buckets[i];
+    if (seen >= stage.n * share) return edges[i] ?? stage.maxMs;
+  }
+  return stage.maxMs;
+}
+
+// Every stage of work the system timed: how often, how long, which part inside it is the slow
+// one, and the longest single runs. It is how a delay is found without reading server logs.
+export function Performance() {
+  const P = T.admin.perf;
+  const [days, setDays] = useState(2);
+  const [data, setData] = useState<Perf | null>(null);
+  useEffect(() => {
+    let stop = false;
+    void fetch(`/api/admin/perf?days=${days}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => !stop && setData(d))
+      .catch(() => {});
+    return () => {
+      stop = true;
+    };
+  }, [days]);
+  const stages = Object.entries(data?.perf.stages ?? {}).sort((a, b) => b[1].sumMs - a[1].sumMs);
+  const count = (event: string) => data?.perf.stages[event]?.n ?? 0;
+  const name = (event: string) => P.stages[event] ?? event;
+  const part = (p: string) => P.parts[p] ?? p;
+  // The slow part of a stage: the one that took the most time over all its runs (the whole-stage
+  // sums "answer" and "lookup" only repeat their own parts, so they are not named).
+  const slowPart = (s: StagePerf) => {
+    const parts = Object.entries(s.parts).filter(([k, v]) => v > 0 && k !== "answer" && k !== "lookup");
+    const top = parts.sort((a, b) => b[1] - a[1])[0];
+    return top && s.sumMs ? `${part(top[0])} · ${Math.min(100, Math.round((top[1] / s.sumMs) * 100))}%` : "";
+  };
+  return (
+    <section className="flex flex-col gap-5">
+      <p className="text-[15px] text-graphite">{P.lead}</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={T.admin.nav.performance}>
+        {[1, 2, 7, 14].map((n) => (
+          <button key={n} onClick={() => setDays(n)} aria-pressed={days === n} className={`h-11 rounded-[9px] border px-3.5 text-[15px] ${days === n ? "border-primary bg-primary-soft font-medium" : "border-edge bg-paper"}`}>
+            {P.days(n)}
+          </button>
+        ))}
+      </div>
+      {data && stages.length === 0 && <p className="text-[15px] text-stone">{P.none}</p>}
+      {data && stages.length > 0 && (
+        <>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            {[
+              { label: P.starts, value: data.perf.starts.length, hint: P.startsHint },
+              { label: P.fallbacks, value: count("call.fallback"), hint: P.fallbacksHint },
+              { label: P.errors, value: stages.reduce((sum, [event, s]) => sum + (event === "call.fallback" ? 0 : s.failed), 0), hint: "" },
+            ].map((tile) => (
+              <div key={tile.label} className="rounded-[12px] border border-rule bg-paper px-4 py-3">
+                <dt className="text-[14px] text-graphite">{tile.label}</dt>
+                <dd className="font-mono text-[26px] font-medium leading-8">{tile.value}</dd>
+                {tile.hint && <dd className="text-[13px] text-stone">{tile.hint}</dd>}
+              </div>
+            ))}
+          </dl>
+          <div className="overflow-x-auto rounded-[12px] border border-rule bg-paper">
+            <table className="w-full min-w-[720px] text-start text-[14px]">
+              <thead className="text-[13px] text-graphite">
+                <tr>
+                  {[P.stage, P.runs, P.usual, P.slow, P.worst, P.failed, P.slowPart].map((h) => (
+                    <th key={h} scope="col" className="px-3 py-2.5 text-start font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {stages.map(([event, s]) => (
+                  <tr key={event} className="border-t border-rule-soft">
+                    <th scope="row" className="px-3 py-2.5 text-start font-medium">
+                      {name(event)}
+                    </th>
+                    <td className="px-3 py-2.5 font-mono">{s.n}</td>
+                    <td className="px-3 py-2.5 font-mono">{s.maxMs ? P.seconds(within(s, data.buckets, 0.5)) : "–"}</td>
+                    <td className="px-3 py-2.5 font-mono">{s.maxMs ? P.seconds(within(s, data.buckets, 0.9)) : "–"}</td>
+                    <td className="px-3 py-2.5 font-mono">{s.maxMs ? P.seconds(s.maxMs) : "–"}</td>
+                    <td className={`px-3 py-2.5 font-mono ${s.failed ? "text-danger-ink" : ""}`}>{s.failed}</td>
+                    <td className="px-3 py-2.5">{slowPart(s)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-lg font-bold tracking-[-0.01em]">{P.slowest}</h3>
+            <ol className="flex flex-col gap-1.5">
+              {data.perf.slow
+                .filter((r) => r.ms > 0)
+                .slice(0, 15)
+                .map((r, i) => (
+                  <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-[10px] border border-rule bg-paper px-3.5 py-2 text-[14px]">
+                    <span className="font-mono font-medium">{P.seconds(r.ms)}</span>
+                    <span className="font-medium">{name(r.event)}</span>
+                    <span className="font-mono text-[13px] text-stone">{r.at.slice(0, 16).replace("T", " ")}</span>
+                    {r.note && <bdi className="text-[13px] text-stone">{r.note}</bdi>}
+                    <span className="w-full text-[13px] text-graphite">
+                      {Object.entries(r.parts)
+                        .filter(([k, v]) => v >= 50 && k !== "answer" && k !== "lookup")
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 5)
+                        .map(([k, v]) => `${part(k)} ${P.seconds(v)}`)
+                        .join(" · ")}
+                    </span>
+                  </li>
+                ))}
+            </ol>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
