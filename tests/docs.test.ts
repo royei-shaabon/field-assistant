@@ -2614,3 +2614,21 @@ test("an agent that keeps searching is told before its last turn to answer from 
   assert.match(JSON.stringify(agent.turns[4].messages.at(-1)), /That was your last search/);
   assert.doesNotMatch(JSON.stringify(agent.turns[3].messages.at(-1)), /That was your last search/);
 });
+
+test("an unsure look keeps where it thought the part was, apart from the mark", async () => {
+  const { checkedLook } = await import("../lib/voice/look");
+  const size = { width: 1000, height: 500 };
+  const zero = { x: 0, y: 0, w: 0, h: 0 };
+  // Not sure: no mark, and the guessed place is kept for measuring.
+  const unsure = checkedLook({ visible: false, quality: "ok", name: "מתנע", on_machine: true, certain: false, box: zero, guess: { x: 100, y: 50, w: 200, h: 100 }, seen: "x" }, size);
+  assert.deepEqual([unsure.visible, unsure.box, unsure.guess], [false, undefined, { x: 100, y: 100, w: 200, h: 200 }]);
+  // A box given with "not certain" is a guess too, never a mark.
+  const hedged = checkedLook({ visible: true, quality: "ok", name: "מתנע", on_machine: true, certain: false, box: { x: 100, y: 50, w: 200, h: 100 }, guess: zero, seen: "" }, size);
+  assert.deepEqual([hedged.visible, hedged.box, hedged.guess], [false, undefined, { x: 100, y: 100, w: 200, h: 200 }]);
+  // Sure: the mark, and no guess. Zeros are no guess.
+  const sure = checkedLook({ visible: true, quality: "ok", name: "מתנע", on_machine: true, certain: true, box: { x: 100, y: 50, w: 200, h: 100 }, guess: zero, seen: "" }, size);
+  assert.deepEqual([sure.visible, sure.guess], [true, undefined]);
+  assert.equal(checkedLook({ visible: false, quality: "ok", name: "", on_machine: true, certain: false, box: zero, guess: zero, seen: "" }, size).guess, undefined);
+  // The route gives the guess only to a measuring run.
+  assert.match(fs.readFileSync(path.join(process.cwd(), "app/api/voice/look/route.ts"), "utf8"), /x-look-guess"\) === "1" && \(await measuringRun\(request\)\)/);
+});

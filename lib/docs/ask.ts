@@ -551,6 +551,8 @@ function describeResult(r: DocResult): string {
 function contextOf(input: AskInput, index: SearchIndex, frameSizes: (Size | null)[]): string {
   const context = {
     knowledge_base: input.kbName,
+    // Who reads the answer: the environment's audience (see Audience).
+    reader: input.audience === "qualified" ? "service technician" : "general user",
     documents: input.docs.map((d) => ({ name: d.name, language: index.language(d.id), from: d.origin, pages: d.passages, ...(d.about ? { about: d.about } : {}), ...(d.years ? { model_years: d.years } : {}) })),
     attached_pictures: frameSizes.map((s, frame) => ({ frame, pixels: s ? `${s.width} x ${s.height}` : "unknown" })),
     history: input.history.slice(-4).map((h) => ({ technician: h.said ?? "(sent media)", assistant: describeResult(h.result) })),

@@ -2,6 +2,7 @@ import { embedder } from "@/lib/docs/embed";
 import { pageImage } from "@/lib/docs/page-image";
 import { AnthropicModelClient } from "@/lib/llm";
 import { needsCode, technicianAllowed } from "@/lib/server/access";
+import { measuringRun } from "@/lib/server/admin-auth";
 import { currentEnvId, envStore } from "@/lib/server/env";
 import { LIVE_LANGUAGES, liveLanguage } from "@/lib/voice/live";
 import { loadDocKb } from "@/lib/server/kbs";
@@ -65,7 +66,9 @@ export async function POST(request: Request) {
         bump((day.lookOutcome ??= {}), look.visible ? "found" : look.quality === "ok" ? "not_found" : look.quality);
       })
       .catch(() => {});
-    return Response.json(look, { headers: { "Cache-Control": "no-store" } });
+    // The unsure guess is for measuring only: the phone never gets it, so it cannot be drawn.
+    const { guess, ...shown2 } = look;
+    return Response.json(request.headers.get("x-look-guess") === "1" && (await measuringRun(request)) ? { ...shown2, ...(guess ? { guess } : {}) } : shown2, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     stage.fail(e);
     return Response.json({ error: "look_failed" }, { status: 502 });

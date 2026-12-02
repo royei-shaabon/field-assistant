@@ -659,14 +659,6 @@
    },
    "questions": [
     {
-     "he": "איך בודקים את מפלס שמן המנוע?",
-     "en": "engine oil level check dipstick",
-     "pages": [
-      64,
-      66
-     ]
-    },
-    {
      "he": "כל כמה זמן מחליפים שמן מנוע ומסנן שמן?",
      "en": "engine oil and filter change interval",
      "pages": [
@@ -742,39 +734,10 @@
      ]
     },
     {
-     "he": "איך מדוממים את המנוע נכון?",
-     "en": "stopping the engine cool down",
-     "pages": [
-      28
-     ]
-    },
-    {
-     "he": "איך מנקים את הרדיאטור?",
-     "en": "radiator clean",
-     "pages": [
-      74
-     ]
-    },
-    {
-     "he": "מה בודקים במצבר של המנוע?",
-     "en": "battery electrolyte level check",
-     "pages": [
-      53
-     ]
-    },
-    {
      "he": "מה כולל הטיפול של 500 שעות?",
      "en": "maintenance interval schedule every 500 service hours",
      "pages": [
       50
-     ]
-    },
-    {
-     "he": "מה כוללת בדיקה מסביב למנוע לפני הפעלה?",
-     "en": "walk-around inspection leaks loose connections",
-     "pages": [
-      77,
-      78
      ]
     },
     {
@@ -970,17 +933,6 @@
      ]
     },
     {
-     "he": "איך מעבירים את הבקר למצב אוטומטי?",
-     "en": "auto mode button automatic",
-     "pages": [],
-     "dse": [
-      28,
-      32,
-      8,
-      12
-     ]
-    },
-    {
      "he": "מה קורה כשהרשת נופלת והבקר במצב אוטומטי?",
      "en": "mains failure automatic start sequence transfer load",
      "pages": [],
@@ -1004,20 +956,230 @@
      ]
     },
     {
-     "he": "איך מתניעים את הגנרטור ידנית מהבקר?",
-     "en": "manual mode start engine button",
+     "he": "מה מרווח השסתומים ביניקה ובפליטה?",
+     "en": "valve lash setting inlet exhaust mm",
+     "pages": [
+      16
+     ]
+    },
+    {
+     "he": "מה סדר ההצתה של המנוע?",
+     "en": "firing order",
+     "pages": [
+      16
+     ]
+    },
+    {
+     "he": "לאיזה מומנט מהדקים את אומי קווי ההזרקה במזרקים?",
+     "en": "fuel injection line union nuts injector torque",
+     "pages": [
+      68
+     ]
+    },
+    {
+     "he": "מה ריכוז הגליקול המומלץ בנוזל הקירור?",
+     "en": "coolant glycol concentration water mixture",
+     "pages": [
+      37,
+      38,
+      39,
+      41
+     ]
+    },
+    {
+     "he": "איך מוציאים אוויר ממשאבת ההזרקה במנוע עם מצערת קבועה?",
+     "en": "purge air fuel injection pump fixed throttle full load",
+     "pages": [
+      68
+     ]
+    },
+    {
+     "he": "באיזה מומנט מהדקים את בורג רוטור ה-PMG?",
+     "en": "PMG rotor fastener torque",
      "pages": [],
-     "dse": [
-      26,
+     "stamford": [
+      79
+     ]
+    },
+    {
+     "he": "מה מומנט ההידוק של ברגי המצמד בצד ההנעה (DE coupling hub)?",
+     "en": "DE coupling hub coupling discs fastener torque",
+     "pages": [],
+     "stamford": [
+      80
+     ]
+    },
+    {
+     "he": "מה ההתנגדות התקינה של ליפוף סטטור המעורר ב-UC22?",
+     "en": "exciter stator winding resistance UC22 ohms",
+     "pages": [],
+     "stamford": [
+      81,
+      82
+     ]
+    },
+    {
+     "he": "מה המק\"ט של סט הדיודות של המיישר?",
+     "en": "diode set rectifier part number",
+     "pages": [],
+     "stamford": [
+      84
+     ],
+     "old": [
+      32
+     ]
+    },
+    {
+     "he": "איך בודקים את האלטרנטור בעירור חיצוני בלי AVR?",
+     "en": "fault finding without AVR external excitation variable dc source exciter stator",
+     "pages": [],
+     "stamford": [
+      60,
+      61
+     ],
+     "old": [
       27,
       28,
-      33,
-      34,
-      6,
-      7,
-      8,
-      13,
-      14
+      29,
+      30
+     ]
+    },
+    {
+     "he": "מה נפילת המתח התקינה על דיודה במיישר המסתובב?",
+     "en": "rectifier diode forward voltage drop range reverse resistance",
+     "pages": [],
+     "stamford": [
+      50
+     ],
+     "old": [
+      29
+     ]
+    },
+    {
+     "he": "מה ההתנגדות של וריסטור תקין?",
+     "en": "varistor resistance good value",
+     "pages": [],
+     "stamford": [
+      50
+     ]
+    },
+    {
+     "he": "מה ערך הבידוד המינימלי של הסטטור הראשי, חדש ובשירות?",
+     "en": "minimum insulation resistance main stator new in-service megohm test voltage",
+     "pages": [],
+     "stamford": [
+      53,
+      54
+     ]
+    },
+    {
+     "he": "איך מפרקים את הרוטור הראשי?",
+     "en": "remove main rotor extension stub shaft",
+     "pages": [],
+     "stamford": [
+      56,
+      57
+     ],
+     "old": [
+      30,
+      31
+     ]
+    },
+    {
+     "he": "איך מחליפים את המיסב בצד שאינו צד ההנעה (NDE)?",
+     "en": "replace NDE bearing remove non-drive end",
+     "pages": [],
+     "stamford": [
+      42,
+      43,
+      44,
+      45
+     ],
+     "old": [
+      30,
+      31
+     ]
+    },
+    {
+     "he": "מה ההתנגדות של חיישן PT100 ב-100 מעלות?",
+     "en": "PT100 sensor resistance at 100 degrees table",
+     "pages": [],
+     "stamford": [
+      51,
+      52
+     ]
+    },
+    {
+     "he": "איך מכוונים את EXC TRIP ב-AVR?",
+     "en": "EXC TRIP excitation trip setting AVR volts terminals X XX",
+     "pages": [],
+     "old": [
+      16
+     ]
+    },
+    {
+     "he": "מתח גבוה מדי בלי עומס, מה הסיבות?",
+     "en": "high voltage no load fault finding AVR sensing",
+     "pages": [],
+     "stamford": [
+      63,
+      64,
+      68,
+      69
+     ],
+     "old": [
+      25,
+      26
+     ]
+    },
+    {
+     "he": "המתח לא מאוזן בין הפאזות, מה בודקים?",
+     "en": "unbalanced voltage phases fault finding",
+     "pages": [],
+     "stamford": [
+      63,
+      64,
+      65,
+      68,
+      69,
+      70,
+      60
+     ],
+     "old": [
+      28,
+      29,
+      30
+     ]
+    },
+    {
+     "he": "המפסק לא נסגר כשמנסים לסנכרן שני גנרטורים",
+     "en": "circuit breaker will not close parallel operation check synchronising",
+     "pages": [],
+     "stamford": [
+      72,
+      73
+     ]
+    },
+    {
+     "he": "איך רואים בבקר את קודי התקלה של המנוע (DTC)?",
+     "en": "engine DTC diagnostic trouble codes view display",
+     "pages": [],
+     "dse": [
+      31,
+      29,
+      9,
+      11
+     ]
+    },
+    {
+     "he": "מה ברירת המחדל של הגנת זרם יתר בבקר?",
+     "en": "generator high current factory default 110% one hour 200% 36 seconds",
+     "pages": [],
+     "dse": [
+      39,
+      37,
+      18,
+      20
      ]
     }
    ],
@@ -1058,11 +1220,28 @@
      "caution": null
     },
     {
-     "he": "מה מזג האוויר מחר?",
+     "he": "מה מומנט ההידוק של ברגי ראש הצילינדר?",
      "kinds": [
-      "not_found"
+      "not_found",
+      "ideas"
      ],
-     "caution": false
+     "caution": null
+    },
+    {
+     "he": "איך מכיילים את משאבת ההזרקה?",
+     "kinds": [
+      "not_found",
+      "ideas"
+     ],
+     "caution": null
+    },
+    {
+     "he": "מה לחץ הפתיחה של המזרקים?",
+     "kinds": [
+      "not_found",
+      "ideas"
+     ],
+     "caution": null
     }
    ]
   }
