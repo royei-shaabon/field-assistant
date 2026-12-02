@@ -46,10 +46,13 @@ const PHOTOS = fs.existsSync(`${folder}/photos.json`) ? JSON.parse(fs.readFileSy
 
 const login = await fetch(`${base}/api/admin/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: process.env.RAG_EVAL_PASSWORD }) });
 const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-const headers = { "Content-Type": "application/json", Cookie: cookie, "x-ridd-env": process.env.PIC_ENV || "main", "x-ridd-measuring": "1" };
+// PIC_SURE=shape measures the experiment of the same name (the header x-look-sure): the look is also told what makes a part certain.
+const headers = { "Content-Type": "application/json", Cookie: cookie, "x-ridd-env": process.env.PIC_ENV || "main", "x-ridd-measuring": "1", ...(process.env.PIC_SURE ? { "x-look-sure": process.env.PIC_SURE } : {}) };
 
 const tally = { right: 0, missed: 0, wrong: 0, honest: 0, invented: 0 };
 const times = [];
+// Every part of every photo is one look. PIC_PARALLEL looks run at a time (1 unless set).
+const jobs = [];
 for (const photo of PHOTOS) {
   const path = `${folder}/${photo.file}`;
   if (!fs.existsSync(path)) {
@@ -57,26 +60,31 @@ for (const photo of PHOTOS) {
     continue;
   }
   const image = `data:image/jpeg;base64,${fs.readFileSync(path).toString("base64")}`;
-  for (const part of photo.parts) {
-    const started = Date.now();
-    const seen = await fetch(`${base}/api/voice/look`, { method: "POST", headers, body: JSON.stringify({ kbId: process.env.PIC_KB || "honda-rebel-500-2024", image, find: part.he, english: part.en }) }).then((r) => r.json()).catch(() => ({}));
-    times.push(Date.now() - started);
-    const b = seen.visible && seen.box ? seen.box : null;
-    let outcome;
-    if (!part.box) outcome = b ? "invented" : "honest";
-    else if (!b) outcome = "missed";
-    else {
-      // The mark is right when its middle falls inside the part (with a little slack around it).
-      const [x1, y1, x2, y2] = part.box;
-      const slack = 0.2;
-      const cx = b.x + b.w / 2;
-      const cy = b.y + b.h / 2;
-      outcome = cx >= x1 - (x2 - x1) * slack && cx <= x2 + (x2 - x1) * slack && cy >= y1 - (y2 - y1) * slack && cy <= y2 + (y2 - y1) * slack ? "right" : "wrong";
-    }
-    tally[outcome]++;
-    if (outcome !== "right" && outcome !== "honest") console.log(`${outcome.toUpperCase()}  ${photo.file}  ${part.en}  ${b ? JSON.stringify(b) : "no mark"}  ${(seen.seen ?? "").slice(0, 90)}`);
-  }
+  for (const part of photo.parts) jobs.push({ photo, part, image });
 }
+async function one({ photo, part, image }) {
+  const started = Date.now();
+  const seen = await fetch(`${base}/api/voice/look`, { method: "POST", headers, body: JSON.stringify({ kbId: process.env.PIC_KB || "honda-rebel-500-2024", image, find: part.he, english: part.en }) }).then((r) => r.json()).catch(() => ({}));
+  times.push(Date.now() - started);
+  const b = seen.visible && seen.box ? seen.box : null;
+  let outcome;
+  if (!part.box) outcome = b ? "invented" : "honest";
+  else if (!b) outcome = "missed";
+  else {
+    // The mark is right when its middle falls inside the part (with a little slack around it).
+    const [x1, y1, x2, y2] = part.box;
+    const slack = 0.2;
+    const cx = b.x + b.w / 2;
+    const cy = b.y + b.h / 2;
+    outcome = cx >= x1 - (x2 - x1) * slack && cx <= x2 + (x2 - x1) * slack && cy >= y1 - (y2 - y1) * slack && cy <= y2 + (y2 - y1) * slack ? "right" : "wrong";
+  }
+  tally[outcome]++;
+  if (outcome !== "right" && outcome !== "honest") console.log(`${outcome.toUpperCase()}  ${photo.file}  ${part.en}  ${b ? JSON.stringify(b) : "no mark"}  ${(seen.seen ?? "").slice(0, 90)}`);
+}
+const workers = Array.from({ length: Math.max(1, Number(process.env.PIC_PARALLEL) || 1) }, async () => {
+  for (let job = jobs.shift(); job; job = jobs.shift()) await one(job);
+});
+await Promise.all(workers);
 times.sort((a, b) => a - b);
 const there = tally.right + tally.missed + tally.wrong;
 const absent = tally.honest + tally.invented;

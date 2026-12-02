@@ -82,6 +82,7 @@ const docTurn =
               maxItems: 6,
               items: obj(["frame", "step", "label", "box"], { frame: int, step: int, label: text(40), box: obj(["x", "y", "w", "h"], { x: int, y: int, w: int, h: int }) }),
             },
+            unmarked: { type: "array", maxItems: 6, items: text(40) },
           }),
           obj(["kind", "question", "options"], {
             kind: kind("ask"),
@@ -207,7 +208,7 @@ export function docScreen(events: DocEvent[], hasDocuments: boolean, allowIdeas 
     const r = guarded(event, allowIdeas, audience);
     if (r.kind === "answer") {
       title ??= r.title;
-      items.push({ by: "bot", kind: "doc_answer", eventIndex, title: r.title, steps: r.steps, marks: r.marks, ...(r.figures?.length ? { figures: r.figures } : {}), ...(r.caution ? { caution: r.caution } : {}), ...(r.ideas?.length ? { ideas: r.ideas } : {}) });
+      items.push({ by: "bot", kind: "doc_answer", eventIndex, title: r.title, steps: r.steps, marks: r.marks, ...(r.unmarked?.length ? { unmarked: r.unmarked } : {}), ...(r.figures?.length ? { figures: r.figures } : {}), ...(r.caution ? { caution: r.caution } : {}), ...(r.ideas?.length ? { ideas: r.ideas } : {}) });
     } else if (r.kind === "ideas") items.push({ by: "bot", kind: "doc_ideas", ideas: r.ideas, ...(r.caution ? { caution: r.caution } : {}) });
     else if (r.kind === "ask") {
       const seenParts = validDocMarks(r.marks ?? [], event.frames ?? 0, 1);
@@ -233,7 +234,7 @@ export async function handleDocConversation(
   progress: (p: AskProgress) => void = () => {},
   signal?: AbortSignal,
   // Live view of the answer while it is written, and the renderer of manual pages.
-  live: { onPartial?: (p: PartialAnswer) => void; pageImage?: AskInput["pageImage"]; embedder?: Embedder | null; firstSearch?: FirstSearchMode; onTiming?: (t: AskTiming) => void; audience?: Audience; remember?: (text: string) => Promise<boolean>; look?: (image: { data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" }, label: string, english: string) => Promise<{ x: number; y: number; w: number; h: number } | null> } = {},
+  live: { onPartial?: (p: PartialAnswer) => void; pageImage?: AskInput["pageImage"]; embedder?: Embedder | null; firstSearch?: FirstSearchMode; onTiming?: (t: AskTiming) => void; audience?: Audience; remember?: (text: string) => Promise<boolean>; look?: (image: { data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" }, label: string, english: string, passages?: { source: string; text: string }[]) => Promise<{ x: number; y: number; w: number; h: number } | null> } = {},
 ): Promise<DocResponse> {
   if (!validateRequest(body)) throw new BadRequest(new Ajv().errorsText(validateRequest.errors));
   const { events, input } = body;
@@ -267,7 +268,7 @@ export async function handleDocConversation(
       history: events.filter((e): e is DocTurn => e.type === "DOC_TURN").map((e) => ({ said: e.said, result: e.result })),
       earlier: conversationSoFar(events, 1500),
       pageImage: live.pageImage,
-      look: live.look && images.length ? (frame, label, english) => (images[frame] ? live.look!(images[frame], label, english) : Promise.resolve(null)) : undefined,
+      look: live.look && images.length ? (frame, label, english, passages) => (images[frame] ? live.look!(images[frame], label, english, passages) : Promise.resolve(null)) : undefined,
       ideas: allowIdeas,
       audience,
       embedder: live.embedder,

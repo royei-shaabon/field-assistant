@@ -376,6 +376,7 @@ export function DocAnswer({
       <BotBubble wide time={settled ? time : undefined}>
         <div className="flex flex-col gap-2">
           <Marks marks={item.marks} frames={frames} />
+          {item.unmarked?.length ? <p className="text-[14px] leading-[21px] text-graphite">{T.doc.unmarked(item.unmarked)}</p> : null}
           <h2 className="text-[16px] font-bold leading-[24px] tracking-[-0.01em] text-ink">
             <Typed text={item.title} shown={shown} mixed />
           </h2>

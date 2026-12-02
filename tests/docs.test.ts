@@ -13,7 +13,7 @@ import { normalize, VertexEmbedder, type Embedder } from "../lib/docs/embed";
 import { indexDoc } from "../lib/docs/semantic";
 import { forVoice, liveToolResult, partialSpeech } from "../lib/speech";
 import { createLiveToken, isLiveVoice, LIVE_VOICE, LIVE_VOICES, liveSample, liveSetup, liveSocketUrl, liveVoice, liveLanguage, LIVE_LANGUAGES, LIVE_LOOK_TOOL, LIVE_MARK_TOOL, LIVE_TOOL } from "../lib/voice/live";
-import { checkedLook } from "../lib/voice/look";
+import { checkedLook, lookAtPicture } from "../lib/voice/look";
 import { cleanSurvey } from "../lib/survey";
 import { locate, LOST, templateAt, type Gray } from "../lib/client/track";
 import { Activity, lastDays } from "../lib/store/activity";
@@ -1134,6 +1134,20 @@ test("video call: the live model names what to mark and a careful look finds it;
   assert.equal(checkedLook({ visible: true, quality: "ok", name: "x", box: { x: 10, y: 10, w: 100, h: 100 }, seen: "" }, null).visible, false, "no size, no place");
   assert.equal(checkedLook({ visible: true, quality: "??", name: "x", box: {}, seen: 7 }, size).visible, false);
   assert.equal(checkedLook("nonsense", size).visible, false);
+
+});
+
+test("the careful look is told what makes a part certain only when the experiment is switched on", async () => {
+  // Shape, place and connections in a photograph; a part and its twin; a number in a drawing is not a name.
+  const systems: string[] = [];
+  const eye = { complete: async (r: { system: string }) => (systems.push(r.system), { text: JSON.stringify({ visible: false, quality: "ok", name: "", on_machine: true, certain: false, box: { x: 0, y: 0, w: 0, h: 0 }, seen: "" }) }) };
+  const dot = { mediaType: "image/png" as const, data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" };
+  await lookAtPicture(eye as never, { image: dot, find: "SAMPLE מכסה", sure: true });
+  await lookAtPicture(eye as never, { image: dot, find: "SAMPLE מכסה" });
+  assert.match(systems[0], /A part needs no label/);
+  assert.match(systems[0], /never settles its own side/);
+  assert.match(systems[0], /A number alone is not a name/);
+  assert.doesNotMatch(systems[1], /A part needs no label/);
 });
 
 test("survey after a call: only the fixed answers are kept", () => {
@@ -2234,7 +2248,8 @@ test("marks on a sent picture are placed by the careful look; a picture with no 
   const { kb, docId } = await sampleKb();
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
   const asked: string[] = [];
-  const look = async (_image: unknown, label: string, english: string) => (asked.push(`${label}|${english}`), label.includes("מצבר") ? { x: 100, y: 200, w: 300, h: 400 } : null);
+  const told: string[] = [];
+  const look = async (_image: unknown, label: string, english: string, passages?: { source: string; text: string }[]) => (asked.push(`${label}|${english}`), told.push((passages ?? []).map((p) => p.text).join(" ")), label.includes("מצבר") ? { x: 100, y: 200, w: 300, h: 400 } : null);
   // An answer: the model's own boxes are replaced by what the look found, and a part it did not find is not marked.
   const agent = new FakeAgent([
     {
@@ -2253,6 +2268,12 @@ test("marks on a sent picture are placed by the careful look; a picture with no 
   const answer = (after.events[0] as Extract<DocEvent, { type: "DOC_TURN" }>).result as Extract<DocResult, { kind: "answer" }>;
   assert.deepEqual(asked.sort(), ["SAMPLE מכסה|cover", "SAMPLE מצבר|battery"]);
   assert.deepEqual(answer.marks, [{ frame: 0, step: 0, label: "SAMPLE מצבר", box: { x: 100, y: 200, w: 300, h: 400 } }]);
+  // The look is handed the manual passage the mark's step was written from.
+  assert.ok(told.every((t) => t.includes("between the upper and lower marks")), "the step's own passage goes with the look");
+  // The part the look would not mark is named, so the screen can say it was not marked.
+  assert.deepEqual(answer.unmarked, ["SAMPLE מכסה"]);
+  const replayed = await handleDocConversation({ meta: kb.meta, docs: kb.docs, index: kb.index }, agent, { events: after.events, input: { kind: "view" } });
+  assert.deepEqual((replayed.screen.items.find((i) => i.kind === "doc_answer") as { unmarked?: string[] }).unmarked, ["SAMPLE מכסה"], "it passes the request check and reaches the screen");
 
   // A picture with no question: the parts the look confirmed are marked beside the question.
   const only = new FakeAgent([{ final: draft({ kind: "ask", question: "SAMPLE רואים את אזור המצבר. מה צריך?", marks: [{ frame: 0, step: 3, label: "SAMPLE מצבר", english: "battery", box: { x: 0, y: 0, w: 1, h: 1 } }] }) }]);

@@ -79,8 +79,9 @@ export async function POST(request: Request) {
             audience,
             // Every mark on a picture the technician sent is placed by the careful look (the same
             // one as in a video call): a part it is not certain of, or not of the machine, gets no mark.
-            look: async (image, label, english) => {
-              const seen = await lookAtPicture(client!, { image, find: label, ...(english ? { english } : {}), language: "Hebrew" }).catch(() => null);
+            // It gets the manual passage the mark's step was written from, as in a video call.
+            look: async (image, label, english, passages) => {
+              const seen = await lookAtPicture(client!, { image, find: label, ...(english ? { english } : {}), language: "Hebrew", ...(passages?.length ? { passages } : {}) }).catch(() => null);
               return seen?.visible && seen.onMachine && seen.box ? seen.box : null;
             },
             // What a technician tells worked is kept for the team as a waiting note. Not for a measuring run.

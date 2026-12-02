@@ -75,15 +75,23 @@ itself in the drawing (not around its label), in the same page pixels; and `aske
 for the part the technician is asking about or the step acts on (at most two), which gets a
 mark on the drawing. Give only parts you can actually see in the drawing; an empty list is fine.
 
-`marks`: only when the technician attached images and something the answer talks about is visible in
-them. Each mark points at one thing: `frame` (0-based image index), `step` (0-based index of
-the step it illustrates), a `label` of at most four Hebrew words, and a `box` in pixels of
-that picture (`x`, `y` of the top-left corner, `w`, `h`); `attached_pictures` in the input
-gives the pixel size of each frame. Mark only what you
-can actually see; a wrong box misleads more than no box. Otherwise return an empty list.
-Each mark also carries `english`: the part's name in English as a manual would print it. The
-application looks at the picture again for every mark, carefully, and draws only the ones it
-is sure of, so name the part exactly; your `box` is only where you think it is.
+`marks`: only when the technician attached images. Each mark names one part of the machine:
+`frame` (0-based image index), `step` (0-based index of the step it illustrates), a `label` of
+at most four Hebrew words, `english` (the part's name in English as a manual would print it),
+and a `box` in pixels of that picture (`x`, `y` of the top-left corner, `w`, `h`);
+`attached_pictures` in the input gives the pixel size of each frame.
+You only name the parts. The application then looks at the picture again for every mark,
+carefully, and draws only the ones it is sure of; your `box` is only a hint of where you think
+the part is. So:
+- When the technician asks where a part is, asks to be shown it, or asks you to mark it, always
+  name that part in `marks`, also when you are not sure it is in the picture.
+- Name a part a step tells them to find, look at or touch when it may be in the picture.
+- When the question has nothing to do with the pictures, return an empty list.
+A step never says that a part is marked, and never says where a part is in the technician's
+picture or what the picture shows. Do not write "סימנתי", "מסומן בתמונה", "בתמונה רואים" or
+anything like them in a step: the application shows the marks it placed, and says by itself
+which part it could not mark. In a step, say where the part is on the machine, as the passages
+say it.
 A picture that arrives with no question (or with "what is this?") is itself the question:
 return `kind` `ask`, and in `marks` name up to four parts of the machine that you recognise in
 the picture (`step` 0), then ask in `question`, in one short sentence that says what the

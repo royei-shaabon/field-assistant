@@ -24,6 +24,9 @@ export type LookRequest = {
   passages?: { source: string; text: string }[];
   // A page of the manual that shows or names the part, as a picture: reference for recognising it.
   page?: { data: string; mediaType: "image/png" };
+  // An experiment, off unless asked for (LOOK_SURE=shape): the prompt also says what makes a part
+  // certain (jobs/look/sure.md).
+  sure?: boolean;
 };
 
 export type Look = {
@@ -39,10 +42,10 @@ export type Look = {
 
 const NOTHING: Look = { visible: false, quality: "ok", name: "", seen: "", onMachine: true };
 
-let files: { prompt: string; schema: Record<string, unknown> } | undefined;
+let files: { prompt: string; sure: string; schema: Record<string, unknown> } | undefined;
 function skill() {
   const dir = path.join(/*turbopackIgnore: true*/ process.cwd(), "jobs", "look");
-  return (files ??= { prompt: fs.readFileSync(path.join(dir, "prompt.md"), "utf8"), schema: JSON.parse(fs.readFileSync(path.join(dir, "schema.json"), "utf8")) });
+  return (files ??= { prompt: fs.readFileSync(path.join(dir, "prompt.md"), "utf8"), sure: fs.readFileSync(path.join(dir, "sure.md"), "utf8"), schema: JSON.parse(fs.readFileSync(path.join(dir, "schema.json"), "utf8")) });
 }
 
 const QUALITY = new Set(["ok", "dark", "blurry", "far"]);
@@ -64,13 +67,13 @@ export function checkedLook(raw: unknown, size: { width: number; height: number 
 }
 
 export async function lookAtPicture(client: ModelClient, request: LookRequest): Promise<Look> {
-  const { prompt, schema } = skill();
+  const { prompt, sure, schema } = skill();
   const english = request.english?.trim() ? ` (${request.english.trim().slice(0, 80)})` : "";
   const ask = request.pointing ? "pointing" : request.find ? `find: ${request.find.slice(0, 80)}${english}` : `question: ${(request.question ?? "").slice(0, 300)}`;
   const reference = request.passages?.length ? `\n\nPassages from the machine's manual (reference only):\n${request.passages.map((p) => `<passage source="${p.source}">\n${p.text}\n</passage>`).join("\n")}` : "";
   const size = imageSize(request.image.data, request.image.mediaType);
   const response = await client.complete({
-    system: prompt,
+    system: request.sure ? `${prompt.trimEnd()}\n\n${sure}` : prompt,
     schema,
     content: [
       { type: "image", mediaType: request.image.mediaType, data: request.image.data },

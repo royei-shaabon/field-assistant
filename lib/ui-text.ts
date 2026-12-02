@@ -258,6 +258,8 @@ export const T = {
     startPhoto: "צלמו את הבעיה",
     startVoice: "דברו איתי",
     inPhoto: "על התמונה שלכם:",
+    // A part the answer wanted to show on the picture and the careful look would not mark.
+    unmarked: (parts: string[]) => `לא סימנתי בתמונה: ${parts.join(", ")}. לא ראיתי שם את החלק בבירור.`,
     figure: "מתוך המדריך",
     figureWords: "מה כתוב באיור",
     ideasTitle: "רעיונות לבדיקה",

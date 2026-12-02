@@ -63,7 +63,10 @@ const MAX_ASKED = 2;
 export type DocMark = { frame: number; step: number; label: string; box: { x: number; y: number; w: number; h: number } };
 // A careful second look at one attached picture for one named part: the box in thousandths, or
 // null when the part is not there for certain. When it is given, a mark is drawn only where it found the part.
-export type MarkLook = (frame: number, label: string, english: string) => Promise<Box | null>;
+// `passages`: what the manual says where the answer talks about this part (the page of the step the
+// mark belongs to), so the look knows the machine and not only the picture.
+export type MarkPassage = { source: string; text: string };
+export type MarkLook = (frame: number, label: string, english: string, passages?: MarkPassage[]) => Promise<Box | null>;
 const MAX_MARKS = 4;
 
 export type Likelihood = "high" | "medium" | "low";
@@ -76,7 +79,9 @@ export type DocIdea = { text: string; why: string; likelihood: Likelihood; minut
 // when the technician opens a source.
 export type DocResult =
   // `caution`: the answer touches a hazard topic and is shown under a warning.
-  | { kind: "answer"; title: string; steps: { text: string; quote: string; source: SourceView }[]; marks: DocMark[]; figures?: DocFigure[]; caution?: HazardTopic; ideas?: DocIdea[] }
+  // `unmarked`: parts the answer wanted to show on the technician's picture and the careful look would
+  // not mark. The screen says so in its own words, whatever the steps claim about the picture.
+  | { kind: "answer"; title: string; steps: { text: string; quote: string; source: SourceView }[]; marks: DocMark[]; unmarked?: string[]; figures?: DocFigure[]; caution?: HazardTopic; ideas?: DocIdea[] }
   // Nothing in the documents, only suggested checks from general knowledge.
   | { kind: "ideas"; ideas: DocIdea[]; caution?: HazardTopic }
   // `marks`: parts recognised in a picture that came with no question.
@@ -468,12 +473,20 @@ export function answerTitle(text: string): string | null {
 // the answer: it looks at the whole picture for that one part, and a part it is not sure of gets
 // no mark. The looks run together and are bounded in time; a look that fails is a mark not drawn.
 const LOOK_MS = 9000;
-export async function placedMarks(result: DocResult, draft: Draft, look: MarkLook | undefined): Promise<DocResult> {
+const MARK_PASSAGE = 1500;
+export async function placedMarks(result: DocResult, draft: Draft, look: MarkLook | undefined, seen?: Map<string, Hit>): Promise<DocResult> {
   if (!look || (result.kind !== "answer" && result.kind !== "ask") || !result.marks?.length) return result;
+  // The manual on the part: the passage the mark's own step was written from (the section that
+  // matched the question when there is one). A picture with no question has no step, and no passage.
+  const about = (step: number): MarkPassage[] => {
+    const source = result.kind === "answer" ? result.steps[step]?.source : undefined;
+    const hit = source && seen?.get(`${source.docId}:${source.n}`);
+    return hit ? [{ source: `${hit.docName}, ${hit.unit} ${hit.n}`, text: (hit.focus ?? hit.text).slice(0, MARK_PASSAGE) }] : [];
+  };
   const english = new Map((draft.marks ?? []).map((m) => [`${m.frame}:${String(m.label ?? "").trim().slice(0, 40)}`, String((m as { english?: unknown }).english ?? "")]));
   const wanted = result.marks.slice(0, MAX_MARKS);
   const boxes = await Promise.all(
-    wanted.map((m) => Promise.race([look(m.frame, m.label, english.get(`${m.frame}:${m.label}`) ?? "").catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), LOOK_MS))])),
+    wanted.map((m) => Promise.race([look(m.frame, m.label, english.get(`${m.frame}:${m.label}`) ?? "", about(m.step)).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), LOOK_MS))])),
   );
   const marks = wanted.flatMap((m, i) => (boxes[i] ? [{ ...m, box: boxes[i]! }] : []));
   if (result.kind === "ask") {
@@ -481,7 +494,10 @@ export async function placedMarks(result: DocResult, draft: Draft, look: MarkLoo
     void _dropped;
     return { ...rest, ...(marks.length ? { marks } : {}) };
   }
-  return { ...result, marks };
+  // What was asked to be shown and is not: named, so the technician is not left looking for a mark.
+  const drawn = new Set(marks.map((m) => m.label));
+  const unmarked = [...new Set(wanted.map((m) => m.label).filter((label) => !drawn.has(label)))];
+  return { ...result, marks, ...(unmarked.length ? { unmarked } : {}) };
 }
 
 // --- the first search ---------------------------------------------------------------------
@@ -760,7 +776,7 @@ export async function askDocuments(
       timing.numbersOff = stated.filter(Boolean).length;
       const verified = verifyDraft(draft, seen, input.question, frameSizes, shots, input.ideas !== false, audience);
       const marking = Date.now();
-      const checked = await placedMarks(verified, draft, input.look);
+      const checked = await placedMarks(verified, draft, input.look, seen);
       timing.marks = Date.now() - marking;
       return { ...done(checked), ...(draft.reports_fix === true && input.question ? { reported: true } : {}) };
     }

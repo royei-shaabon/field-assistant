@@ -55,7 +55,14 @@ export async function POST(request: Request) {
     stage.part("page");
     const language = LIVE_LANGUAGES[liveLanguage((await (await envStore()).getSettings()).language)].name;
     stage.part("settings");
-    const look = await lookAtPicture(client, { image: { mediaType: image[1] as "image/jpeg", data: image[2] }, find: find || undefined, english: english || undefined, pointing, question: question || undefined, ring: body?.ring === true, language, passages, ...(shown ? { page: { data: shown.png.toString("base64"), mediaType: "image/png" as const } } : {}) });
+    // An experiment, off unless switched on (LOOK_SURE=shape, or the header for measuring): the look is
+    // also told what makes a part certain: shape, place and connections in a photograph (no label
+    // needed), how to tell a part from its twin on the other side, and that a number in a drawing is
+    // not a name. Measured on 2/12 on 163 parts: no wrong marks and more right ones on photographs of
+    // generators, but it stopped marking one of two identical parts (a rear shock absorber, a mirror)
+    // and numbered drawings. Waits for a decision; see docs/backlog.xlsx.
+    const sure = (request.headers.get("x-look-sure") ?? process.env.LOOK_SURE) === "shape";
+    const look = await lookAtPicture(client, { sure, image: { mediaType: image[1] as "image/jpeg", data: image[2] }, find: find || undefined, english: english || undefined, pointing, question: question || undefined, ring: body?.ring === true, language, passages, ...(shown ? { page: { data: shown.png.toString("base64"), mediaType: "image/png" as const } } : {}) });
     stage.part("model");
     const ms = stage.end({ visible: look.visible, quality: look.quality });
     if (ms > 6000) log.warn("live.look_slow", { env: envId, kb: kb.meta.id, ms });
