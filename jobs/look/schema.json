@@ -8,7 +8,6 @@
     "on_machine",
     "certain",
     "box",
-    "guess",
     "seen"
   ],
   "properties": {
@@ -34,30 +33,6 @@
       "type": "boolean"
     },
     "box": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "x",
-        "y",
-        "w",
-        "h"
-      ],
-      "properties": {
-        "x": {
-          "type": "integer"
-        },
-        "y": {
-          "type": "integer"
-        },
-        "w": {
-          "type": "integer"
-        },
-        "h": {
-          "type": "integer"
-        }
-      }
-    },
-    "guess": {
       "type": "object",
       "additionalProperties": false,
       "required": [

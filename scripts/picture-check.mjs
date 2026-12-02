@@ -46,11 +46,9 @@ const PHOTOS = fs.existsSync(`${folder}/photos.json`) ? JSON.parse(fs.readFileSy
 
 const login = await fetch(`${base}/api/admin/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: process.env.RAG_EVAL_PASSWORD }) });
 const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-const headers = { "Content-Type": "application/json", Cookie: cookie, "x-ridd-env": process.env.PIC_ENV || "main", "x-ridd-measuring": "1", "x-look-guess": "1" };
+const headers = { "Content-Type": "application/json", Cookie: cookie, "x-ridd-env": process.env.PIC_ENV || "main", "x-ridd-measuring": "1" };
 
 const tally = { right: 0, missed: 0, wrong: 0, honest: 0, invented: 0 };
-// When the look was not sure and marked nothing: would the place it had in mind have been right?
-const guesses = { right: 0, wrong: 0, none: 0, invented: 0 };
 const times = [];
 for (const photo of PHOTOS) {
   const path = `${folder}/${photo.file}`;
@@ -75,9 +73,6 @@ for (const photo of PHOTOS) {
       const cy = b.y + b.h / 2;
       outcome = cx >= x1 - (x2 - x1) * slack && cx <= x2 + (x2 - x1) * slack && cy >= y1 - (y2 - y1) * slack && cy <= y2 + (y2 - y1) * slack ? "right" : "wrong";
     }
-    const inside = (g) => { const [x1, y1, x2, y2] = part.box; const cx = g.x + g.w / 2, cy = g.y + g.h / 2; return cx >= x1 - (x2 - x1) * 0.2 && cx <= x2 + (x2 - x1) * 0.2 && cy >= y1 - (y2 - y1) * 0.2 && cy <= y2 + (y2 - y1) * 0.2; };
-    if (outcome === "missed") guesses[seen.guess ? (inside(seen.guess) ? "right" : "wrong") : "none"]++;
-    if (outcome === "honest" && seen.guess) guesses.invented++;
     tally[outcome]++;
     if (outcome !== "right" && outcome !== "honest") console.log(`${outcome.toUpperCase()}  ${photo.file}  ${part.en}  ${b ? JSON.stringify(b) : "no mark"}  ${(seen.seen ?? "").slice(0, 90)}`);
   }
@@ -86,4 +81,3 @@ times.sort((a, b) => a - b);
 const there = tally.right + tally.missed + tally.wrong;
 const absent = tally.honest + tally.invented;
 console.log(`pictures: parts in the picture: marked right ${tally.right}/${there}, not marked ${tally.missed}, marked wrong ${tally.wrong}; parts not in the picture: left unmarked ${tally.honest}/${absent}, marked anyway ${tally.invented}; median ${times[Math.floor(times.length / 2)] ?? 0} ms, slowest ${times.at(-1) ?? 0} ms`);
-console.log(`unsure looks (nothing was marked): the place it had in mind was right ${guesses.right}, wrong ${guesses.wrong}, none given ${guesses.none}; a guess for a part that is not in the picture ${guesses.invented}`);

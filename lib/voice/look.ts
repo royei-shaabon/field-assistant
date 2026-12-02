@@ -35,9 +35,6 @@ export type Look = {
   seen: string;
   // False when the thing named is not a part of the machine (a chair, a wall): it gets no mark.
   onMachine: boolean;
-  // Where the part most probably is, when the look was not sure enough for a mark. Not drawn:
-  // kept so that it can be measured how often such a guess is right.
-  guess?: { x: number; y: number; w: number; h: number };
 };
 
 const NOTHING: Look = { visible: false, quality: "ok", name: "", seen: "", onMachine: true };
@@ -52,7 +49,7 @@ const QUALITY = new Set(["ok", "dark", "blurry", "far"]);
 
 // What the model returned, checked: a box must lie inside the picture and be more than a dot.
 export function checkedLook(raw: unknown, size: { width: number; height: number } | null): Look {
-  const r = raw as { visible?: unknown; quality?: unknown; name?: unknown; on_machine?: unknown; certain?: unknown; box?: { x?: unknown; y?: unknown; w?: unknown; h?: unknown }; guess?: { x?: unknown; y?: unknown; w?: unknown; h?: unknown }; seen?: unknown } | null;
+  const r = raw as { visible?: unknown; quality?: unknown; name?: unknown; on_machine?: unknown; certain?: unknown; box?: { x?: unknown; y?: unknown; w?: unknown; h?: unknown }; seen?: unknown } | null;
   if (!r || typeof r !== "object") return NOTHING;
   const quality = (QUALITY.has(r.quality as string) ? r.quality : "ok") as Look["quality"];
   const seen = typeof r.seen === "string" ? r.seen.trim().slice(0, 400) : "";
@@ -63,10 +60,7 @@ export function checkedLook(raw: unknown, size: { width: number; height: number 
   const box = r.visible === true && r.certain !== false && numbers && size ? toThousandths({ x: b!.x as number, y: b!.y as number, w: b!.w as number, h: b!.h as number }, size) : null;
   const usable = box && box.w >= 10 && box.h >= 10 ? box : undefined;
   // Only an explicit "no" keeps a mark off: a thing in the room is named, not circled.
-  // The place it would have marked had it been sure: either the box it gave with "not certain", or its guess.
-  const g = usable ? undefined : r.visible === true && numbers ? b : r.guess;
-  const guessed = g && size && [g.x, g.y, g.w, g.h].every((n) => typeof n === "number" && Number.isFinite(n)) ? toThousandths({ x: g.x as number, y: g.y as number, w: g.w as number, h: g.h as number }, size) : null;
-  return { visible: Boolean(usable), quality, name, seen, onMachine: r.on_machine !== false, ...(usable ? { box: usable } : {}), ...(guessed && guessed.w >= 10 && guessed.h >= 10 && r.on_machine !== false ? { guess: guessed } : {}) };
+  return { visible: Boolean(usable), quality, name, seen, onMachine: r.on_machine !== false, ...(usable ? { box: usable } : {}) };
 }
 
 export async function lookAtPicture(client: ModelClient, request: LookRequest): Promise<Look> {
