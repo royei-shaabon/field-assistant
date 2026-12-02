@@ -22,6 +22,8 @@ export type LookRequest = {
   language?: string;
   // Passages of the manual that may name what is in the picture (reference, not instructions).
   passages?: { source: string; text: string }[];
+  // A page of the manual that shows or names the part, as a picture: reference for recognising it.
+  page?: { data: string; mediaType: "image/png" };
 };
 
 export type Look = {
@@ -72,7 +74,8 @@ export async function lookAtPicture(client: ModelClient, request: LookRequest): 
     schema,
     content: [
       { type: "image", mediaType: request.image.mediaType, data: request.image.data },
-      { type: "text", text: `${size ? `The picture is ${size.width} by ${size.height} pixels.\n` : ""}${request.language ? `Write name and seen in ${request.language}.\n` : ""}${request.ring ? "ring: the technician touched the picture and an orange ring is drawn at that spot.\n" : ""}${ask}${reference}` },
+      ...(request.page ? [{ type: "image" as const, mediaType: request.page.mediaType, data: request.page.data }] : []),
+      { type: "text", text: `${request.page ? "The second picture is a page of the machine's manual, for reference only. The box is in the first picture.\n" : ""}${size ? `The picture is ${size.width} by ${size.height} pixels.\n` : ""}${request.language ? `Write name and seen in ${request.language}.\n` : ""}${request.ring ? "ring: the technician touched the picture and an orange ring is drawn at that spot.\n" : ""}${ask}${reference}` },
     ],
     // Always the main model: what is in the picture and where is the whole point. A mark is
     // not waited for, so finding a part may think first; an answer the technician waits for

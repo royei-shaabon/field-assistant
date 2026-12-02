@@ -1,7 +1,7 @@
 // Measures the careful look on real photos: for every part, is it marked where it really is,
 // left unmarked when it is not in the picture, or marked wrongly. The photos are not in the
 // repository (test pictures from the internet stay outside it): pass their folder.
-//   RAG_EVAL_PASSWORD=... node scripts/picture-check.mjs https://<service> <folder with p2.jpg, p3.jpg>
+//   RAG_EVAL_PASSWORD=... [PIC_ENV=<env> PIC_KB=<machine>] node scripts/picture-check.mjs https://<service> <folder with p2.jpg, p3.jpg>
 // Boxes are in thousandths of the picture, drawn by hand around each part.
 import fs from "node:fs";
 
@@ -46,7 +46,7 @@ const PHOTOS = fs.existsSync(`${folder}/photos.json`) ? JSON.parse(fs.readFileSy
 
 const login = await fetch(`${base}/api/admin/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: process.env.RAG_EVAL_PASSWORD }) });
 const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-const headers = { "Content-Type": "application/json", Cookie: cookie, "x-ridd-env": "main", "x-ridd-measuring": "1" };
+const headers = { "Content-Type": "application/json", Cookie: cookie, "x-ridd-env": process.env.PIC_ENV || "main", "x-ridd-measuring": "1" };
 
 const tally = { right: 0, missed: 0, wrong: 0, honest: 0, invented: 0 };
 const times = [];
@@ -59,7 +59,7 @@ for (const photo of PHOTOS) {
   const image = `data:image/jpeg;base64,${fs.readFileSync(path).toString("base64")}`;
   for (const part of photo.parts) {
     const started = Date.now();
-    const seen = await fetch(`${base}/api/voice/look`, { method: "POST", headers, body: JSON.stringify({ kbId: "honda-rebel-500-2024", image, find: part.he, english: part.en }) }).then((r) => r.json()).catch(() => ({}));
+    const seen = await fetch(`${base}/api/voice/look`, { method: "POST", headers, body: JSON.stringify({ kbId: process.env.PIC_KB || "honda-rebel-500-2024", image, find: part.he, english: part.en }) }).then((r) => r.json()).catch(() => ({}));
     times.push(Date.now() - started);
     const b = seen.visible && seen.box ? seen.box : null;
     let outcome;

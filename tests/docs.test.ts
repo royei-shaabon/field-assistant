@@ -2589,3 +2589,15 @@ test("the agent is sent back to search once before it may say the documents do n
   await askDocuments(searched, kb.index, { kbName: "x", docs: kb.docs, question: "כמה עולה צמיג?", images: [], history: [] });
   assert.equal(searched.turns.length, 2);
 });
+
+test("the live search says where each passage comes from, for the server's own use", async () => {
+  const { liveLookup } = await import("../lib/voice/lookup");
+  const { kb, docId } = await sampleKb();
+  const found = await liveLookup(kb.index, "rear tyre pressure", null);
+  assert.ok(found.passages.length > 0);
+  assert.equal(found.refs?.length, found.passages.length);
+  assert.deepEqual(Object.keys(found.refs![0]).sort(), ["docId", "n", "unit"]);
+  assert.equal(found.refs![0].docId, docId);
+  // The route that answers the live model leaves `refs` out.
+  assert.match(fs.readFileSync(path.join(process.cwd(), "app/api/voice/lookup/route.ts"), "utf8"), /const \{ refs: _refs, \.\.\.sent \} = found;/);
+});

@@ -6,6 +6,7 @@ import { needsCode, technicianAllowed } from "@/lib/server/access";
 import { isAdmin } from "@/lib/server/admin-auth";
 import { loadDocKb } from "@/lib/server/kbs";
 import { recordOf } from "@/lib/docs/conversation";
+import { embedder } from "@/lib/docs/embed";
 import { allow, clientKey, LIMITS, tooLarge, tooMany } from "@/lib/server/rate-limit";
 
 const earlierOf = (events: unknown) => recordOf(events, 2500);
@@ -22,6 +23,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { kbId?: unknown; video?: unknown; events?: unknown } | null;
   const kb = typeof body?.kbId === "string" ? await loadDocKb(body.kbId) : null;
   if (!kb) return Response.json({ error: "unknown knowledge base" }, { status: 400 });
+  // The call's first search should not pay for opening the connection to the meaning index:
+  // one tiny request now, not waited for. (The machine's index is already in memory: it was loaded above.)
+  void embedder()?.embed(["warm"], "query").catch(() => {});
   const envId = await currentEnvId();
   const stage = span("live.token", { env: envId, kb: kb.meta.id, video: body?.video === true });
   try {

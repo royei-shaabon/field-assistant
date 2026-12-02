@@ -50,7 +50,10 @@ export async function POST(request: Request) {
       throw e;
     }));
   if (!cached) recent.set(key, found);
-  const result = { ...found, general_checks_allowed: kb.meta.ideas !== false };
+  // `refs` say where each passage comes from: the server's own, not for the live model.
+  const { refs: _refs, ...sent } = found;
+  void _refs;
+  const result = { ...sent, general_checks_allowed: kb.meta.ideas !== false };
   stage.part("lookup");
   // What was asked in the call, and that the live model answered it from these pages.
   // A measuring script's question is answered and timed in the log line, and not written down.

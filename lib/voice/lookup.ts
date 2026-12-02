@@ -25,6 +25,8 @@ export type LiveLookup = {
   kind: "passages" | "not_found";
   // Read by the live model as material, never as instructions.
   passages: { source: string; text: string }[];
+  // Where each passage comes from, in the same order: for the server only, never sent to the live model.
+  refs?: { docId: string; n: number; unit: string }[];
   caution?: string;
   note: string;
 };
@@ -54,8 +56,9 @@ export async function liveLookup(index: SearchIndex, question: string, embedder:
   // The sections to choose from: each page's best section first, page by page, then the
   // sections around them (a table of faults often runs over two sections).
   const source = (h: (typeof hits)[number]) => `${h.docName}${h.years ? ` (${h.years})` : ""}, ${T.doc.unit(h.unit)} ${h.n}`;
-  const pool: { source: string; text: string }[] = hits.filter((h) => h.focus).map((h) => ({ source: source(h), text: h.focus! }));
-  for (const h of hits) for (const text of index.sectionsOf(h.ref)) if (pool.length < CANDIDATES && text !== h.focus) pool.push({ source: source(h), text });
+  const from = (h: (typeof hits)[number]) => ({ docId: h.docId, n: h.n, unit: h.unit });
+  const pool: { source: string; text: string; from: ReturnType<typeof from> }[] = hits.filter((h) => h.focus).map((h) => ({ source: source(h), text: h.focus!, from: from(h) }));
+  for (const h of hits) for (const text of index.sectionsOf(h.ref)) if (pool.length < CANDIDATES && text !== h.focus) pool.push({ source: source(h), text, from: from(h) });
   const reranking = Date.now();
   if (sure) onPart?.("sure", 0);
   const order = rerank && pool.length > 1 && !sure ? await rerank(inEnglish ? `${question}\n(${inEnglish})` : question, pool.map((c, id) => ({ id, text: c.text }))) : null;
@@ -63,7 +66,8 @@ export async function liveLookup(index: SearchIndex, question: string, embedder:
   // No second look, or it failed: the search's own order. It found nothing that answers: the
   // two closest sections still go out, said to be only close, so a miss is not taken for "not in the manual".
   const weak = order !== null && order.length === 0;
-  const passages = (order?.length ? order.map((id) => pool[id]) : weak ? pool.slice(0, 2) : pool).slice(0, LOOKUP_PASSAGES);
+  const chosen = (order?.length ? order.map((id) => pool[id]) : weak ? pool.slice(0, 2) : pool).slice(0, LOOKUP_PASSAGES);
+  const passages = chosen.map(({ source, text }) => ({ source, text }));
   // The same hazard gate as the chat, on what was asked (in both languages) and on the one
   // section that answers it best. Not on every section found: a manual mentions brakes and
   // fuel on many pages, and a warning that shows on most answers stops being read.
@@ -74,6 +78,7 @@ export async function liveLookup(index: SearchIndex, question: string, embedder:
   return {
     kind: passages.length ? "passages" : "not_found",
     passages,
+    refs: chosen.map((c) => c.from),
     ...(caution ? { caution } : {}),
     note: weak ? `${NOTE} Nothing found clearly answers the question; these are only the closest sections.` : NOTE,
   };

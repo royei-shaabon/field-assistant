@@ -737,8 +737,9 @@ export async function askDocuments(
       }
       // "Not in the documents" after reading only the first search's passages, without one search
       // of its own, is too quick: the first queries are a small model's guess. Once, the agent is
-      // sent back to search in other words before the technician is told there is nothing.
-      if (draft.kind === "not_found" && !sentBack && seen.size > 0 && searches.length === (head ? 1 : 0)) {
+      // sent back to search in other words before the technician is told there is nothing. A message
+      // that only reports what fixed a fault is not a question, and is not sent back.
+      if (draft.kind === "not_found" && draft.reports_fix !== true && !sentBack && seen.size > 0 && searches.length === (head ? 1 : 0)) {
         sentBack = true;
         messages.push(reply.assistant);
         messages.push({ role: "user", content: [{ type: "text", text: "Before you conclude that the documents do not cover this: search once yourself with other terms (a synonym, the name a manual would give the part or the fault, the section a manual would put it in). If that finds nothing that answers, return not_found again." }] });

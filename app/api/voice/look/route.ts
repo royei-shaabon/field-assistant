@@ -1,4 +1,5 @@
 import { embedder } from "@/lib/docs/embed";
+import { pageImage } from "@/lib/docs/page-image";
 import { AnthropicModelClient } from "@/lib/llm";
 import { needsCode, technicianAllowed } from "@/lib/server/access";
 import { currentEnvId, envStore } from "@/lib/server/env";
@@ -39,11 +40,18 @@ export async function POST(request: Request) {
     // which indicator is which): the look knows the machine, not just the picture.
     const english = typeof body?.english === "string" ? body.english.trim().slice(0, 80) : "";
     const about = question || find;
-    const passages = about ? (await liveLookup(kb.index, about, embedder(), english || undefined).catch(() => null))?.passages.slice(0, 3) : undefined;
+    const manual = about ? await liveLookup(kb.index, about, embedder(), english || undefined).catch(() => null) : null;
+    const passages = manual?.passages.slice(0, 3);
     stage.part("manual");
+    // The manual's own page for the part, as a picture: a button with only a symbol on it, or one
+    // lamp in a row, is recognised by how the manual draws it. Only when finding a part.
+    const first = find && !pointing ? manual?.refs?.find((r) => r.unit === "page") : undefined;
+    const store = await envStore();
+    const shown = first && request.headers.get("x-look-page") !== "off" ? await pageImage(kb.meta.id, first.docId, first.n, store, envId).catch(() => null) : null;
+    stage.part("page");
     const language = LIVE_LANGUAGES[liveLanguage((await (await envStore()).getSettings()).language)].name;
     stage.part("settings");
-    const look = await lookAtPicture(client, { image: { mediaType: image[1] as "image/jpeg", data: image[2] }, find: find || undefined, english: english || undefined, pointing, question: question || undefined, ring: body?.ring === true, language, passages });
+    const look = await lookAtPicture(client, { image: { mediaType: image[1] as "image/jpeg", data: image[2] }, find: find || undefined, english: english || undefined, pointing, question: question || undefined, ring: body?.ring === true, language, passages, ...(shown ? { page: { data: shown.png.toString("base64"), mediaType: "image/png" as const } } : {}) });
     stage.part("model");
     const ms = stage.end({ visible: look.visible, quality: look.quality });
     if (ms > 6000) log.warn("live.look_slow", { env: envId, kb: kb.meta.id, ms });
