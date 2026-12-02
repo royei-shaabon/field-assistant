@@ -44,10 +44,12 @@ export async function POST(request: Request) {
     const passages = manual?.passages.slice(0, 3);
     stage.part("manual");
     // The manual's own page for the part, as a picture: a button with only a symbol on it, or one
-    // lamp in a row, is recognised by how the manual draws it. Only when finding a part.
+    // lamp in a row, is recognised by how the manual draws it. Only when finding a part, and only
+    // when switched on (LOOK_PAGE=on, or the header for measuring): measured on 2/12 it did not
+    // raise the number of right marks and cost about a third of a second.
     const first = find && !pointing ? manual?.refs?.find((r) => r.unit === "page") : undefined;
     const store = await envStore();
-    const shown = first && request.headers.get("x-look-page") !== "off" ? await pageImage(kb.meta.id, first.docId, first.n, store, envId).catch(() => null) : null;
+    const shown = first && (request.headers.get("x-look-page") ?? process.env.LOOK_PAGE) === "on" ? await pageImage(kb.meta.id, first.docId, first.n, store, envId).catch(() => null) : null;
     stage.part("page");
     const language = LIVE_LANGUAGES[liveLanguage((await (await envStore()).getSettings()).language)].name;
     stage.part("settings");

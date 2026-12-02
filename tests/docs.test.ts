@@ -2601,3 +2601,16 @@ test("the live search says where each passage comes from, for the server's own u
   // The route that answers the live model leaves `refs` out.
   assert.match(fs.readFileSync(path.join(process.cwd(), "app/api/voice/lookup/route.ts"), "utf8"), /const \{ refs: _refs, \.\.\.sent \} = found;/);
 });
+
+test("an agent that keeps searching is told before its last turn to answer from what it has", async () => {
+  const { kb, docId } = await sampleKb();
+  const answer = { final: draft({ steps: [{ text: "SAMPLE אחורי 225", ref: `${docId}:3`, quote: "Rear tyre pressure is 225 kPa when cold." }] }) };
+  const agent = new FakeAgent([() => ({ search: ["a"] }), () => ({ search: ["b"] }), () => ({ search: ["c"] }), () => ({ search: ["rear tyre pressure"] }), answer]);
+  agent.plan = [];
+  const run = await askDocuments(agent, kb.index, { kbName: "x", docs: kb.docs, question: "כמה אוויר מאחור?", images: [], history: [] });
+  assert.equal(run.result.kind, "answer");
+  assert.equal(agent.turns.length, 5);
+  // Only the turn before the last carries the notice.
+  assert.match(JSON.stringify(agent.turns[4].messages.at(-1)), /That was your last search/);
+  assert.doesNotMatch(JSON.stringify(agent.turns[3].messages.at(-1)), /That was your last search/);
+});

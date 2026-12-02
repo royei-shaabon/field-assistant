@@ -715,7 +715,10 @@ export async function askDocuments(
           if (outcome.hits.length) progress({ stage: "reading", detail: `${outcome.hits[0].docName} · ${outcome.hits.slice(0, 3).map((h) => h.n).join(", ")}` });
           results.push({ type: "tool_result" as const, tool_use_id: call.id, content: outcome.note ?? searchResultText(outcome.hits) });
         }
-        messages.push({ role: "user", content: results });
+        // One turn is left: it has to be the answer. Running out of turns while still searching
+        // used to end as an error with nothing shown (seen on 2/12 as "too many turns").
+        const last = turn === MAX_TURNS - 2;
+        messages.push({ role: "user", content: last ? [...results, { type: "text" as const, text: "That was your last search. Write the final answer now from the passages you have: the steps they support, or not_found." }] : results });
         continue;
       }
 
