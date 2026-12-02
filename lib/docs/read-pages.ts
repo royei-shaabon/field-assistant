@@ -60,14 +60,17 @@ export type PagePicture = { data: string; mediaType: "image/png" };
 
 // What the model read on one page. An empty text when it added nothing. Throws when the model
 // could not be asked, so the page stays waiting.
-export async function readPage(client: ModelClient, picture: PagePicture, extracted: string): Promise<string> {
+// `table`: the page was picked because its text reads like a grid of numbers. Then the reader is
+// told so: left to itself it often judges the numbers "already there" and adds nothing, although
+// the text no longer says which column each number belongs to.
+export async function readPage(client: ModelClient, picture: PagePicture, extracted: string, table = false): Promise<string> {
   const { prompt, schema } = job();
   const response = await client.complete({
     system: prompt,
     schema,
     content: [
       { type: "image", data: picture.data, mediaType: picture.mediaType },
-      { type: "text", text: `Extracted text of this page:\n<extracted>\n${extracted.slice(0, 6000).replace(/<\/?extracted>/gi, "")}\n</extracted>` },
+      { type: "text", text: `${table ? "This page holds a table, and the extracted text below gives its numbers without saying which column each belongs to. Write every row of the table in full, each value with its column heading as the picture shows it.\n" : ""}Extracted text of this page:\n<extracted>\n${extracted.slice(0, 6000).replace(/<\/?extracted>/gi, "")}\n</extracted>` },
     ],
   });
   const reply = JSON.parse(response.text ?? "") as { kind?: unknown; text?: unknown };
@@ -96,6 +99,7 @@ export async function readPages(
   if (!loaded || !meta) return { read: 0, left: 0, failed: 0 };
   const waiting = pagesToRead(meta, loaded.passages);
   const todo = [...waiting.empty, ...waiting.tables];
+  const tables = new Set(waiting.tables);
   const text = new Map(loaded.passages.map((p) => [p.n, p.text]));
   let read = 0;
   let failed = 0;
@@ -107,7 +111,7 @@ export async function readPages(
       batch.map(async (n) => {
         const image = await picture(n);
         // A page that cannot be drawn is done: asking again would not change it.
-        return { n, seen: image ? await readPage(client, image, text.get(n) ?? "") : "" };
+        return { n, seen: image ? await readPage(client, image, text.get(n) ?? "", tables.has(n)) : "" };
       }),
     );
     const done = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
