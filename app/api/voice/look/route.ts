@@ -2,6 +2,7 @@ import { embedder } from "@/lib/docs/embed";
 import { pageImage } from "@/lib/docs/page-image";
 import { AnthropicModelClient } from "@/lib/llm";
 import { needsCode, technicianAllowed } from "@/lib/server/access";
+import { measuringRun } from "@/lib/server/admin-auth";
 import { currentEnvId, envStore } from "@/lib/server/env";
 import { LIVE_LANGUAGES, liveLanguage } from "@/lib/voice/live";
 import { loadDocKb } from "@/lib/server/kbs";
@@ -18,7 +19,8 @@ let client: AnthropicModelClient | undefined;
 // finger points at, or answers a question about what the picture shows (lib/voice/look.ts).
 export async function POST(request: Request) {
   if (!(await technicianAllowed())) return needsCode();
-  if (!allow(`look:${clientKey(request)}`, LIMITS.look)) return tooMany();
+  // A measuring run (the header together with an implementer's session) is not counted, like the searches.
+  if (!(await measuringRun(request)) && !allow(`look:${clientKey(request)}`, LIMITS.look)) return tooMany();
   if (tooLarge(request, 2_500_000)) return Response.json({ error: "too large" }, { status: 413 });
   const body = (await request.json().catch(() => null)) as { kbId?: unknown; image?: unknown; find?: unknown; english?: unknown; pointing?: unknown; question?: unknown; ring?: unknown } | null;
   const image = typeof body?.image === "string" ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.image) : null;
