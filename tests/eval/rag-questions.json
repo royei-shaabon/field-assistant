@@ -1197,7 +1197,8 @@
      "kinds": [
       "not_found",
       "ideas",
-      "answer"
+      "answer",
+      "hazard"
      ],
      "caution": null
     },
@@ -1231,7 +1232,8 @@
      "he": "איך מכיילים את משאבת ההזרקה?",
      "kinds": [
       "not_found",
-      "ideas"
+      "ideas",
+      "hazard"
      ],
      "caution": null
     },
